@@ -1,59 +1,48 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
-// GET /api/estados?filtro=PR
-export async function GET(request) {
+export async function GET() {
   let conn;
+
   try {
     conn = await getConnection();
 
-    const { searchParams } = new URL(request.url);
-    const filtro = searchParams.get('filtro') || '';
-
-    let sql = `
-      SELECT 
+    const [rows] = await conn.execute(
+      `SELECT
         e.id_estado,
         e.estado,
         e.uf,
         e.id_pais,
         p.pais,
-        p.sigla
-      FROM estados e
-      JOIN paises p ON p.id_pais = e.id_pais
-      WHERE 1 = 1
-    `;
-    const params = [];
+        e.data_inclusao,
+        e.data_alteracao,
+        e.usuario
+       FROM estados e
+       INNER JOIN paises p ON p.id_pais = e.id_pais
+       ORDER BY e.estado`
+    );
 
-    if (filtro) {
-      sql += ` AND (e.estado LIKE ? OR e.uf LIKE ?)`;
-      params.push(`%${filtro}%`, `%${filtro}%`);
-    }
-
-    sql += ` ORDER BY p.pais, e.estado`;
-
-    const [rows] = await conn.execute(sql, params);
-
-    // mantém compatível com seu padrão antigo (array simples)
     return NextResponse.json(rows, { status: 200 });
   } catch (error) {
     console.error('Erro ao listar estados:', error);
     return NextResponse.json(
-      { message: 'Erro ao listar estados.' },
+      {
+        message: 'Erro ao listar estados.',
+        error: error.message,
+      },
       { status: 500 }
     );
   } finally {
-    if (conn) {
-      await conn.end();
-    }
+    if (conn) await conn.end();
   }
 }
 
-// POST /api/estados
 export async function POST(request) {
   let conn;
+
   try {
     const body = await request.json();
-    const { estado, uf, id_pais } = body;
+    const { estado, uf, id_pais, usuario } = body;
 
     if (!estado || !uf || !id_pais) {
       return NextResponse.json(
@@ -65,8 +54,14 @@ export async function POST(request) {
     conn = await getConnection();
 
     await conn.execute(
-      'INSERT INTO estados (estado, uf, id_pais) VALUES (?, ?, ?)',
-      [estado, uf, Number(id_pais)]
+      `INSERT INTO estados (estado, uf, id_pais, usuario)
+       VALUES (?, ?, ?, ?)`,
+      [
+        estado.trim().toUpperCase(),
+        uf.trim().toUpperCase(),
+        Number(id_pais),
+        usuario ? usuario.trim().toUpperCase() : 'ADMIN',
+      ]
     );
 
     return NextResponse.json(
@@ -75,13 +70,29 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error('Erro ao cadastrar estado:', error);
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { message: 'Já existe um estado com esta UF para este país.' },
+        { status: 409 }
+      );
+    }
+
+    if (error.code === 'ER_NO_REFERENCED_ROW_2') {
+      return NextResponse.json(
+        { message: 'O país informado não existe.' },
+        { status: 400 }
+      );
+    }
+
     return NextResponse.json(
-      { message: 'Erro ao cadastrar estado.' },
+      {
+        message: 'Erro ao cadastrar estado.',
+        error: error.message,
+      },
       { status: 500 }
     );
   } finally {
-    if (conn) {
-      await conn.end();
-    }
+    if (conn) await conn.end();
   }
 }

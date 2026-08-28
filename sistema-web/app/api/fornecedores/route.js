@@ -1,73 +1,248 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
-export async function GET() {
+function somenteNumeros(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+export async function GET(request) {
+  let conn;
+
   try {
-    const conn = await getConnection();
-    const [rows] = await conn.execute(
-      `SELECT f.*, cid.cidade
-       FROM fornecedores f
-       JOIN cidades cid ON cid.id_cidade = f.id_cidade
-       ORDER BY f.fornecedor`
-    );
-    await conn.end();
+    const { searchParams } = new URL(request.url);
+    const filtro = searchParams.get('filtro')?.trim() || '';
+
+    conn = await getConnection();
+
+    let sql = `
+      SELECT
+        f.id_fornecedor,
+        f.tipo,
+        f.fornecedor,
+        f.nome_fantasia,
+        f.email,
+        f.telefone,
+        f.site,
+        f.logradouro,
+        f.numero,
+        f.complemento,
+        f.bairro,
+        f.cep,
+        f.cnpj,
+        f.cpf,
+        f.rg,
+        f.limiteCredito,
+        f.id_cidade,
+        f.id_condicao,
+        f.data_inclusao,
+        f.data_alteracao,
+        f.usuario,
+        cid.cidade,
+        e.estado,
+        e.uf
+      FROM fornecedores f
+      JOIN cidades cid ON cid.id_cidade = f.id_cidade
+      JOIN estados e ON e.id_estado = cid.id_estado
+      WHERE 1 = 1
+    `;
+
+    const params = [];
+
+    if (filtro) {
+      const termo = `%${filtro}%`;
+      sql += `
+        AND (
+          f.fornecedor LIKE ?
+          OR f.nome_fantasia LIKE ?
+          OR f.email LIKE ?
+          OR f.cnpj LIKE ?
+          OR f.cpf LIKE ?
+          OR f.telefone LIKE ?
+          OR cid.cidade LIKE ?
+          OR e.estado LIKE ?
+          OR e.uf LIKE ?
+        )
+      `;
+      params.push(termo, termo, termo, termo, termo, termo, termo, termo, termo);
+    }
+
+    sql += ' ORDER BY f.fornecedor';
+
+    const [rows] = await conn.execute(sql, params);
+
     return NextResponse.json(rows, { status: 200 });
   } catch (error) {
     console.error('Erro ao listar fornecedores:', error);
+
     return NextResponse.json(
-      { message: 'Erro ao listar fornecedores.' },
+      {
+        message: 'Erro ao listar fornecedores.',
+        error: error.message,
+      },
       { status: 500 }
     );
+  } finally {
+    if (conn) await conn.end();
   }
 }
 
 export async function POST(request) {
+  let conn;
+
   try {
     const body = await request.json();
-    const {
-      fornecedor,
-      nome_fantasia,
-      documento,
-      registro_geral,
-      email,
-      telefone,
-      site,
-      logradouro,
-      numero,
-      bairro,
-      cep,
-      id_cidade,
-    } = body;
 
-    if (!fornecedor || !documento || !id_cidade) {
+    const tipo = String(body?.tipo || '').trim().toUpperCase();
+    const fornecedor = String(body?.fornecedor || '').trim().toUpperCase();
+    const nomeFantasia = String(body?.nome_fantasia || '').trim().toUpperCase();
+    const email = String(body?.email || '').trim();
+    const telefone = somenteNumeros(body?.telefone).slice(0, 15);
+    const site = String(body?.site || '').trim();
+    const logradouro = String(body?.logradouro || '').trim().toUpperCase();
+    const numero = String(body?.numero || '').trim().toUpperCase();
+    const complemento = String(body?.complemento || '').trim().toUpperCase();
+    const bairro = String(body?.bairro || '').trim().toUpperCase();
+    const cep = somenteNumeros(body?.cep).slice(0, 8);
+    const cnpj = somenteNumeros(body?.cnpj).slice(0, 14);
+    const cpf = somenteNumeros(body?.cpf).slice(0, 11);
+    const rg = String(body?.rg || '').trim().toUpperCase();
+    const limiteCredito = body?.limiteCredito;
+    const idCidade = Number(body?.id_cidade);
+    const idCondicao = body?.id_condicao ? Number(body.id_condicao) : null;
+    const usuario = String(body?.usuario || '').trim().toUpperCase() || null;
+
+    if (!fornecedor) {
       return NextResponse.json(
-        { message: 'Preencha os campos obrigatórios.' },
+        { message: 'Razão Social é obrigatória.' },
         { status: 400 }
       );
     }
 
-    const conn = await getConnection();
+    if (!nomeFantasia) {
+      return NextResponse.json(
+        { message: 'Nome Fantasia é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!idCidade || Number.isNaN(idCidade)) {
+      return NextResponse.json(
+        { message: 'Cidade é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    if (!cep) {
+      return NextResponse.json(
+        { message: 'CEP é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!telefone) {
+      return NextResponse.json(
+        { message: 'Telefone é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo !== 'F' && tipo !== 'J') {
+      return NextResponse.json(
+        { message: 'Tipo inválido.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo === 'J' && !cnpj) {
+      return NextResponse.json(
+        { message: 'CNPJ é obrigatório para pessoa jurídica.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo === 'F' && !cpf) {
+      return NextResponse.json(
+        { message: 'CPF é obrigatório para pessoa física.' },
+        { status: 400 }
+      );
+    }
+
+    conn = await getConnection();
+
+    if (tipo === 'J') {
+      const [existeCnpj] = await conn.execute(
+        'SELECT id_fornecedor FROM fornecedores WHERE cnpj = ? LIMIT 1',
+        [cnpj]
+      );
+
+      if (existeCnpj.length > 0) {
+        return NextResponse.json(
+          { message: 'Já existe fornecedor com este CNPJ.' },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (tipo === 'F') {
+      const [existeCpf] = await conn.execute(
+        'SELECT id_fornecedor FROM fornecedores WHERE cpf = ? LIMIT 1',
+        [cpf]
+      );
+
+      if (existeCpf.length > 0) {
+        return NextResponse.json(
+          { message: 'Já existe fornecedor com este CPF.' },
+          { status: 409 }
+        );
+      }
+    }
+
     await conn.execute(
-      `INSERT INTO fornecedores
-       (fornecedor, nome_fantasia, documento, registro_geral,
-        email, telefone, site, logradouro, numero, bairro, cep, id_cidade)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `
+        INSERT INTO fornecedores (
+          tipo,
+          fornecedor,
+          nome_fantasia,
+          email,
+          telefone,
+          site,
+          logradouro,
+          numero,
+          complemento,
+          bairro,
+          cep,
+          cnpj,
+          cpf,
+          rg,
+          limiteCredito,
+          id_cidade,
+          id_condicao,
+          usuario
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
       [
+        tipo,
         fornecedor,
-        nome_fantasia || null,
-        documento,
-        registro_geral || null,
+        nomeFantasia,
         email || null,
-        telefone || null,
+        telefone,
         site || null,
         logradouro || null,
         numero || null,
+        complemento || null,
         bairro || null,
-        cep || null,
-        id_cidade,
+        cep,
+        tipo === 'J' ? cnpj : "",
+        tipo === 'F' ? cpf : "",
+        rg || null,
+        limiteCredito === '' || limiteCredito === null || limiteCredito === undefined
+          ? 0
+          : Number(limiteCredito),
+        idCidade,
+        idCondicao,
+        usuario,
       ]
     );
-    await conn.end();
 
     return NextResponse.json(
       { message: 'Fornecedor cadastrado com sucesso.' },
@@ -75,9 +250,15 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error('Erro ao cadastrar fornecedor:', error);
+
     return NextResponse.json(
-      { message: 'Erro ao cadastrar fornecedor.' },
+      {
+        message: 'Erro ao cadastrar fornecedor.',
+        error: error.message,
+      },
       { status: 500 }
     );
+  } finally {
+    if (conn) await conn.end();
   }
 }

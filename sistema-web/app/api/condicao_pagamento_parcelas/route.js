@@ -1,0 +1,138 @@
+import { NextResponse } from 'next/server';
+import { getConnection } from '@/lib/db';
+
+export async function GET(request) {
+  let conn;
+
+  try {
+    conn = await getConnection();
+
+    const { searchParams } = new URL(request.url);
+    const idCondicao = Number(searchParams.get('id_condicao') || 0);
+
+    if (!idCondicao) {
+      return NextResponse.json(
+        { message: 'id_condicao é obrigatório.' },
+        { status: 400 },
+      );
+    }
+
+    const [rows] = await conn.execute(
+      `
+        SELECT
+          id_condicao,
+          id_forma_pagamento,
+          numero_parcela,
+          dias_vencimento,
+          percentual,
+          data_inclusao,
+          data_alteracao,
+          usuario
+        FROM condicao_pagamento_parcelas
+        WHERE id_condicao = ?
+        ORDER BY numero_parcela
+      `,
+      [idCondicao],
+    );
+
+    return NextResponse.json(rows, { status: 200 });
+  } catch (error) {
+    console.error('Erro ao listar parcelas da condição:', error);
+
+    return NextResponse.json(
+      {
+        message: 'Erro ao listar parcelas da condição.',
+        error: error.message,
+      },
+      { status: 500 },
+    );
+  } finally {
+    if (conn) await conn.end();
+  }
+}
+
+export async function POST(request) {
+  let conn;
+
+  try {
+    const body = await request.json();
+
+    const id_condicao = Number(body?.id_condicao || 0);
+    const usuario = String(body?.usuario || 'ADMIN').trim().toUpperCase();
+    const parcelas = Array.isArray(body?.parcelas) ? body.parcelas : [];
+
+    if (!id_condicao) {
+      return NextResponse.json(
+        { message: 'id_condicao é obrigatório.' },
+        { status: 400 },
+      );
+    }
+
+    if (parcelas.length === 0) {
+      return NextResponse.json(
+        { message: 'Informe ao menos uma parcela.' },
+        { status: 400 },
+      );
+    }
+
+    conn = await getConnection();
+
+    // Apaga parcelas anteriores da condição
+    await conn.execute(
+      'DELETE FROM condicao_pagamento_parcelas WHERE id_condicao = ?',
+      [id_condicao],
+    );
+
+    for (const parcela of parcelas) {
+      const numero_parcela = Number(parcela.numero_parcela || 0);
+      const dias_vencimento = Number(parcela.dias_vencimento || 0);
+      const percentual =
+        parcela.percentual !== undefined
+          ? Number(parcela.percentual)
+          : 100;
+      const id_forma_pagamento = Number(parcela.id_forma_pagamento || 0);
+
+      if (!numero_parcela || !id_forma_pagamento) {
+        continue;
+      }
+
+      await conn.execute(
+        `
+          INSERT INTO condicao_pagamento_parcelas (
+            id_condicao,
+            id_forma_pagamento,
+            numero_parcela,
+            dias_vencimento,
+            percentual,
+            usuario
+          ) VALUES (?, ?, ?, ?, ?, ?)
+        `,
+        [
+          id_condicao,
+          id_forma_pagamento,
+          numero_parcela,
+          dias_vencimento,
+          percentual,
+          usuario,
+        ],
+      );
+    }
+
+    return NextResponse.json(
+      { message: 'Parcelas da condição salvas com sucesso.' },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error('Erro ao salvar parcelas da condição:', error);
+
+    return NextResponse.json(
+      {
+        message: 'Erro ao salvar parcelas da condição.',
+        error: error.message,
+      },
+      { status: 500 },
+    );
+  } finally {
+    if (conn) await conn.end();
+  }
+}

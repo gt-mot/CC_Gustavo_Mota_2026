@@ -1,4 +1,3 @@
-// app/layout.tsx
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
@@ -16,8 +15,24 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Sistema de Vendas",
-  description: "Sistema de vendas",
+  description: "Sistema web de vendas",
 };
+
+const menuItems = [
+  { href: "/", label: "Dashboard", icon: "📊" },
+  { href: "/paises", label: "Países", icon: "🌎" },
+  { href: "/estados", label: "Estados", icon: "🏙️" },
+  { href: "/cidades", label: "Cidades", icon: "📍" },
+  { href: "/cargos", label: "Cargos", icon: "💼" },
+  { href: "/clientes", label: "Clientes", icon: "👤" },
+  { href: "/funcionarios", label: "Funcionários", icon: "🧑‍💼" },
+  { href: "/fornecedores", label: "Fornecedores", icon: "🏭" },
+  { href: "/formas_pagamento", label: "Formas de Pagamento", icon: "💳" },
+  { href: "/condicao_pagamento", label: "Condição de Pagamento", icon: "📄" },
+  { href: "/marcas", label: "Marcas", icon: "🏷️" },
+  { href: "/categorias", label: "Categorias", icon: "📂" },
+  { href: "/produtos", label: "Produtos", icon: "📦" },
+];
 
 export default function RootLayout({
   children,
@@ -25,64 +40,58 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-screen flex flex-col bg-gray-100">
-        {/* MENU SUPERIOR */}
-        <header className="bg-gray-900 text-gray-100 shadow-md">
-          <div className="px-6 h-12 flex items-center justify-between gap-6">
-            {/* título no canto esquerdo */}
-            <div className="font-semibold text-sm md:text-base">
-              Sistema de Vendas
+    <html lang="pt-BR" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body>
+        <div className="app-shell">
+          {/* Sidebar */}
+          <aside className="sidebar">
+            <div className="sidebar-logo">
+              <div className="logo-circle">
+                <div className="logo-triangle" />
+              </div>
+              <div className="logo-text">
+                <span className="logo-title">sistema_web</span>
+                <span className="logo-subtitle">Painel de cadastros</span>
+              </div>
             </div>
 
-            {/* APENAS OS TÓPICOS ALINHADOS EM LINHA */}
-            <nav>
-              <ul className="flex items-center gap-6 text-xs md:text-sm">
-                <li>
-                  <Link href="/" className="hover:text-white">
-                    Início
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/paises" className="hover:text-white">
-                    Países
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/estados" className="hover:text-white">
-                    Estados
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/cidades" className="hover:text-white">
-                    Cidades
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/clientes" className="hover:text-white">
-                    Clientes
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/funcionarios" className="hover:text-white">
-                    Funcionários
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/fornecedores" className="hover:text-white">
-                    Fornecedores
-                  </Link>
-                </li>
-              </ul>
+            <nav className="sidebar-nav">
+              {menuItems.map((item) => (
+                <Link key={item.href} href={item.href} className="sidebar-link">
+                  <span className="sidebar-icon" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span className="sidebar-label">{item.label}</span>
+                </Link>
+              ))}
             </nav>
-          </div>
-        </header>
 
-        {/* CONTEÚDO DAS PÁGINAS */}
-        <main className="flex-1 bg-gray-100">{children}</main>
+            <div className="sidebar-footer">
+              <span className="sidebar-footer-text">Usuário: ADMIN</span>
+            </div>
+          </aside>
+
+          {/* Conteúdo principal */}
+          <main className="main-area">
+            <header className="topbar">
+              <div>
+                <h1 className="topbar-title">Sistema de Vendas</h1>
+                <p className="topbar-subtitle">
+                  Cadastros de localização, pessoas, produtos e condições de pagamento.
+                </p>
+              </div>
+              <div className="topbar-user">
+                <span className="user-avatar">A</span>
+                <div className="user-info">
+                  <span className="user-name">ADMIN</span>
+                  <span className="user-role">Operador do sistema</span>
+                </div>
+              </div>
+            </header>
+
+            <section className="content-area">{children}</section>
+          </main>
+        </div>
       </body>
     </html>
   );

@@ -1,35 +1,94 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
-export async function GET() {
+export async function GET(request) {
+  let connection;
+
   try {
-    const conn = await getConnection();
-    const [rows] = await conn.execute(
-      `SELECT f.*, cid.cidade, car.cargo
-       FROM funcionarios f
-       JOIN cidades cid ON cid.id_cidade = f.id_cidade
-       JOIN cargos car ON car.id_cargo = f.id_cargo
-       ORDER BY f.funcionario`
-    );
-    await conn.end();
-    return NextResponse.json(rows, { status: 200 });
+    connection = await getConnection();
+
+    const { searchParams } = new URL(request.url);
+    const filtro = searchParams.get('filtro') || '';
+
+    let sql = `
+      SELECT
+        f.id_funcionario,
+        f.funcionario,
+        f.apelido,
+        f.cpf,
+        f.rg,
+        f.data_nascimento,
+        f.email,
+        f.telefone,
+        f.id_cargo,
+        f.salario,
+        f.logradouro,
+        f.numero,
+        f.complemento,
+        f.bairro,
+        f.cep,
+        f.id_cidade,
+        f.data_contratado,
+        f.data_demitido,
+        f.data_inclusao,
+        f.data_alteracao,
+        f.usuario,
+        c.cargo,
+        ci.cidade,
+        e.estado,
+        e.uf
+      FROM funcionarios f
+      LEFT JOIN cargos c ON c.id_cargo = f.id_cargo
+      LEFT JOIN cidades ci ON ci.id_cidade = f.id_cidade
+      LEFT JOIN estados e ON e.id_estado = ci.id_estado
+    `;
+
+    const params = [];
+
+    if (filtro.trim()) {
+      sql += `
+        WHERE
+          f.funcionario LIKE ?
+          OR f.email LIKE ?
+          OR f.cpf LIKE ?
+          OR c.cargo LIKE ?
+      `;
+
+      const termo = `%${filtro}%`;
+      params.push(termo, termo, termo, termo);
+    }
+
+    sql += ' ORDER BY f.id_funcionario DESC';
+
+    const [rows] = await connection.execute(sql, params);
+
+    return NextResponse.json(rows);
   } catch (error) {
-    console.error('Erro ao listar funcionários:', error);
+    console.error('Erro ao buscar funcionários:', error);
     return NextResponse.json(
-      { message: 'Erro ao listar funcionários.' },
+      { message: 'Erro ao buscar funcionários.' },
       { status: 500 }
     );
+  } finally {
+    if (connection) {
+      await connection.end();
+    }
   }
 }
 
 export async function POST(request) {
+  let connection;
+
   try {
+    connection = await getConnection();
+
     const body = await request.json();
+
     const {
       funcionario,
       apelido,
-      documento,
-      registro_geral,
+      cpf,
+      rg,
       data_nascimento,
       email,
       telefone,
@@ -37,58 +96,387 @@ export async function POST(request) {
       salario,
       logradouro,
       numero,
+      complemento,
       bairro,
       cep,
       id_cidade,
       data_contratado,
       data_demitido,
+      usuario,
     } = body;
 
-    if (!funcionario || !documento || !id_cargo || !id_cidade) {
+    if (!funcionario || !String(funcionario).trim()) {
       return NextResponse.json(
-        { message: 'Preencha os campos obrigatórios.' },
+        { message: 'Funcionário é obrigatório.' },
         { status: 400 }
       );
     }
 
-    const conn = await getConnection();
-    await conn.execute(
-      `INSERT INTO funcionarios 
-       (funcionario, apelido, documento, registro_geral, data_nascimento,
-        email, telefone, id_cargo, salario,
-        logradouro, numero, bairro, cep, id_cidade,
-        data_contratado, data_demitido)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        funcionario,
-        apelido || null,
-        documento,
-        registro_geral || null,
-        data_nascimento || null,
-        email || null,
-        telefone || null,
-        id_cargo,
-        salario || null,
-        logradouro || null,
-        numero || null,
-        bairro || null,
-        cep || null,
-        id_cidade,
-        data_contratado || null,
-        data_demitido || null,
-      ]
+    if (!cpf || !String(cpf).trim()) {
+      return NextResponse.json(
+        { message: 'CPF é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!email || !String(email).trim()) {
+      return NextResponse.json(
+        { message: 'E-mail é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!telefone || !String(telefone).trim()) {
+      return NextResponse.json(
+        { message: 'Telefone é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!id_cargo) {
+      return NextResponse.json(
+        { message: 'Cargo é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!salario) {
+      return NextResponse.json(
+        { message: 'Salário é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!data_contratado) {
+      return NextResponse.json(
+        { message: 'Data de admissão é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    if (!id_cidade) {
+      return NextResponse.json(
+        { message: 'Cidade é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    const [cpfExistente] = await connection.execute(
+      'SELECT id_funcionario FROM funcionarios WHERE cpf = ? LIMIT 1',
+      [cpf]
     );
-    await conn.end();
+
+    if (cpfExistente.length > 0) {
+      return NextResponse.json(
+        { message: 'Já existe um funcionário cadastrado com este CPF.' },
+        { status: 400 }
+      );
+    }
+
+    const sql = `
+      INSERT INTO funcionarios (
+        funcionario,
+        apelido,
+        cpf,
+        rg,
+        data_nascimento,
+        email,
+        telefone,
+        id_cargo,
+        salario,
+        logradouro,
+        numero,
+        complemento,
+        bairro,
+        cep,
+        id_cidade,
+        data_contratado,
+        data_demitido,
+        data_inclusao,
+        data_alteracao,
+        usuario
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW(), ?)
+    `;
+
+    const params = [
+      funcionario || null,
+      apelido || null,
+      cpf || null,
+      rg || null,
+      data_nascimento || null,
+      email || null,
+      telefone || null,
+      id_cargo || null,
+      salario || null,
+      logradouro || null,
+      numero || null,
+      complemento || null,
+      bairro || null,
+      cep || null,
+      id_cidade || null,
+      data_contratado || null,
+      data_demitido || null,
+      usuario || 'ADMIN',
+    ];
+
+    const [result] = await connection.execute(sql, params);
+
+    return NextResponse.json({
+      message: 'Funcionário salvo com sucesso.',
+      id: result.insertId,
+    });
+  } catch (error) {
+    console.error('Erro ao salvar funcionário:', error);
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { message: 'Já existe um funcionário cadastrado com este CPF.' },
+        { status: 400 }
+      );
+    }
 
     return NextResponse.json(
-      { message: 'Funcionário cadastrado com sucesso.' },
-      { status: 201 }
-    );
-  } catch (error) {
-    console.error('Erro ao cadastrar funcionário:', error);
-    return NextResponse.json(
-      { message: 'Erro ao cadastrar funcionário.' },
+      { message: 'Erro ao salvar funcionário.' },
       { status: 500 }
     );
+  } finally {
+    if (connection) {
+      await connection.end();
+    }
+  }
+}
+
+export async function PUT(request) {
+  let connection;
+
+  try {
+    connection = await getConnection();
+
+    const body = await request.json();
+
+    const {
+      id_funcionario,
+      funcionario,
+      apelido,
+      cpf,
+      rg,
+      data_nascimento,
+      email,
+      telefone,
+      id_cargo,
+      salario,
+      logradouro,
+      numero,
+      complemento,
+      bairro,
+      cep,
+      id_cidade,
+      data_contratado,
+      data_demitido,
+      usuario,
+    } = body;
+
+    if (!id_funcionario) {
+      return NextResponse.json(
+        { message: 'ID do funcionário é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!funcionario || !String(funcionario).trim()) {
+      return NextResponse.json(
+        { message: 'Funcionário é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!cpf || !String(cpf).trim()) {
+      return NextResponse.json(
+        { message: 'CPF é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!email || !String(email).trim()) {
+      return NextResponse.json(
+        { message: 'E-mail é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!telefone || !String(telefone).trim()) {
+      return NextResponse.json(
+        { message: 'Telefone é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!id_cargo) {
+      return NextResponse.json(
+        { message: 'Cargo é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!salario) {
+      return NextResponse.json(
+        { message: 'Salário é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!data_contratado) {
+      return NextResponse.json(
+        { message: 'Data de admissão é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    if (!id_cidade) {
+      return NextResponse.json(
+        { message: 'Cidade é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    const [cpfExistente] = await connection.execute(
+      `
+        SELECT id_funcionario
+        FROM funcionarios
+        WHERE cpf = ?
+          AND id_funcionario <> ?
+        LIMIT 1
+      `,
+      [cpf, id_funcionario]
+    );
+
+    if (cpfExistente.length > 0) {
+      return NextResponse.json(
+        { message: 'Já existe outro funcionário cadastrado com este CPF.' },
+        { status: 400 }
+      );
+    }
+
+    const sql = `
+      UPDATE funcionarios
+      SET
+        funcionario = ?,
+        apelido = ?,
+        cpf = ?,
+        rg = ?,
+        data_nascimento = ?,
+        email = ?,
+        telefone = ?,
+        id_cargo = ?,
+        salario = ?,
+        logradouro = ?,
+        numero = ?,
+        complemento = ?,
+        bairro = ?,
+        cep = ?,
+        id_cidade = ?,
+        data_contratado = ?,
+        data_demitido = ?,
+        data_alteracao = NOW(),
+        usuario = ?
+      WHERE id_funcionario = ?
+    `;
+
+    const params = [
+      funcionario || null,
+      apelido || null,
+      cpf || null,
+      rg || null,
+      data_nascimento || null,
+      email || null,
+      telefone || null,
+      id_cargo || null,
+      salario || null,
+      logradouro || null,
+      numero || null,
+      complemento || null,
+      bairro || null,
+      cep || null,
+      id_cidade || null,
+      data_contratado || null,
+      data_demitido || null,
+      usuario || 'ADMIN',
+      id_funcionario,
+    ];
+
+    const [result] = await connection.execute(sql, params);
+
+    if (result.affectedRows === 0) {
+      return NextResponse.json(
+        { message: 'Funcionário não encontrado.' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      message: 'Funcionário atualizado com sucesso.',
+    });
+  } catch (error) {
+    console.error('Erro ao atualizar funcionário:', error);
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { message: 'Já existe outro funcionário cadastrado com este CPF.' },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json(
+      { message: 'Erro ao atualizar funcionário.' },
+      { status: 500 }
+    );
+  } finally {
+    if (connection) {
+      await connection.end();
+    }
+  }
+}
+
+export async function DELETE(request) {
+  let connection;
+
+  try {
+    connection = await getConnection();
+
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json(
+        { message: 'ID do funcionário é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    const [result] = await connection.execute(
+      'DELETE FROM funcionarios WHERE id_funcionario = ?',
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return NextResponse.json(
+        { message: 'Funcionário não encontrado.' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      message: 'Funcionário excluído com sucesso.',
+    });
+  } catch (error) {
+    console.error('Erro ao excluir funcionário:', error);
+    return NextResponse.json(
+      { message: 'Erro ao excluir funcionário.' },
+      { status: 500 }
+    );
+  } finally {
+    if (connection) {
+      await connection.end();
+    }
   }
 }

@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 
 export async function PUT(request, context) {
+  let conn;
+
   try {
-    const { id } = await context.params; // <- desestrutura com await
+    const { id } = await context.params;
     const numId = Number(id);
 
     if (!numId || Number.isNaN(numId)) {
@@ -11,21 +13,28 @@ export async function PUT(request, context) {
     }
 
     const body = await request.json();
-    const { pais, sigla } = body;
+    const { pais, sigla, ddi, moeda, usuario } = body;
 
-    if (!pais || !sigla) {
+    if (!pais || !sigla || !ddi || !moeda) {
       return NextResponse.json(
-        { message: 'Informe país e sigla.' },
+        { message: 'Informe país, sigla, DDI e moeda.' },
         { status: 400 }
       );
     }
 
-    const conn = await getConnection();
+    conn = await getConnection();
+
     const [result] = await conn.execute(
-      'UPDATE paises SET pais = ?, sigla = ? WHERE id_pais = ?',
-      [pais, sigla, numId]
+      'UPDATE paises SET pais = ?, sigla = ?, ddi = ?, moeda = ?, usuario = ? WHERE id_pais = ?',
+      [
+        pais.trim().toUpperCase(),
+        sigla.trim().toUpperCase(),
+        ddi.trim().toUpperCase(),
+        moeda.trim().toUpperCase(),
+        (usuario || 'ADMIN').trim().toUpperCase(),
+        numId,
+      ]
     );
-    await conn.end();
 
     if (!result || result.affectedRows === 0) {
       return NextResponse.json(
@@ -40,28 +49,43 @@ export async function PUT(request, context) {
     );
   } catch (error) {
     console.error('Erro ao atualizar país:', error);
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { message: 'Já existe um país cadastrado com essa sigla.' },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json(
-      { message: 'Erro ao atualizar país.' },
+      {
+        message: 'Erro ao atualizar país.',
+        error: error.message,
+      },
       { status: 500 }
     );
+  } finally {
+    if (conn) await conn.end();
   }
 }
 
 export async function DELETE(request, context) {
+  let conn;
+
   try {
-    const { id } = await context.params; // <- desestrutura com await
+    const { id } = await context.params;
     const numId = Number(id);
 
     if (!numId || Number.isNaN(numId)) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const conn = await getConnection();
+    conn = await getConnection();
+
     const [result] = await conn.execute(
       'DELETE FROM paises WHERE id_pais = ?',
       [numId]
     );
-    await conn.end();
 
     if (!result || result.affectedRows === 0) {
       return NextResponse.json(
@@ -76,9 +100,24 @@ export async function DELETE(request, context) {
     );
   } catch (error) {
     console.error('Erro ao excluir país:', error);
+
+    if (error.code === 'ER_ROW_IS_REFERENCED_2') {
+      return NextResponse.json(
+        {
+          message: 'Não é possível excluir este país, pois ele está vinculado a outros registros.',
+        },
+        { status: 409 }
+      );
+    }
+
     return NextResponse.json(
-      { message: 'Erro ao excluir país.' },
+      {
+        message: 'Erro ao excluir país.',
+        error: error.message,
+      },
       { status: 500 }
     );
+  } finally {
+    if (conn) await conn.end();
   }
 }

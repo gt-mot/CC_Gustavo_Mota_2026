@@ -1,0 +1,243 @@
+import { NextResponse } from 'next/server';
+import { getConnection } from '@/lib/db';
+
+function somenteNumeros(valor) {
+  return String(valor || '').replace(/\D/g, '');
+}
+
+export async function PUT(request, context) {
+  let conn;
+
+  try {
+    const { id } = await context.params;
+    const numId = Number(id);
+
+    if (!numId || Number.isNaN(numId)) {
+      return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
+    }
+
+    const body = await request.json();
+
+    const tipo = String(body?.tipo || '').trim().toUpperCase();
+    const fornecedor = String(body?.fornecedor || '').trim().toUpperCase();
+    const nomeFantasia = String(body?.nome_fantasia || '').trim().toUpperCase();
+    const email = String(body?.email || '').trim();
+    const telefone = somenteNumeros(body?.telefone).slice(0, 15);
+    const site = String(body?.site || '').trim();
+    const logradouro = String(body?.logradouro || '').trim().toUpperCase();
+    const numero = String(body?.numero || '').trim().toUpperCase();
+    const complemento = String(body?.complemento || '').trim().toUpperCase();
+    const bairro = String(body?.bairro || '').trim().toUpperCase();
+    const cep = somenteNumeros(body?.cep).slice(0, 8);
+    const cnpj = somenteNumeros(body?.cnpj).slice(0, 14);
+    const cpf = somenteNumeros(body?.cpf).slice(0, 11);
+    const rg = String(body?.rg || '').trim().toUpperCase();
+    const limiteCredito = body?.limiteCredito;
+    const idCidade = Number(body?.id_cidade);
+    const idCondicao = body?.id_condicao ? Number(body.id_condicao) : null;
+    const usuario = String(body?.usuario || '').trim().toUpperCase() || null;
+
+    if (!fornecedor) {
+      return NextResponse.json(
+        { message: 'Razão Social é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    if (!nomeFantasia) {
+      return NextResponse.json(
+        { message: 'Nome Fantasia é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!idCidade || Number.isNaN(idCidade)) {
+      return NextResponse.json(
+        { message: 'Cidade é obrigatória.' },
+        { status: 400 }
+      );
+    }
+
+    if (!cep) {
+      return NextResponse.json(
+        { message: 'CEP é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (!telefone) {
+      return NextResponse.json(
+        { message: 'Telefone é obrigatório.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo !== 'F' && tipo !== 'J') {
+      return NextResponse.json(
+        { message: 'Tipo inválido.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo === 'J' && !cnpj) {
+      return NextResponse.json(
+        { message: 'CNPJ é obrigatório para pessoa jurídica.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo === 'F' && !cpf) {
+      return NextResponse.json(
+        { message: 'CPF é obrigatório para pessoa física.' },
+        { status: 400 }
+      );
+    }
+
+    conn = await getConnection();
+
+    if (tipo === 'J') {
+      const [existeCnpj] = await conn.execute(
+        'SELECT id_fornecedor FROM fornecedores WHERE cnpj = ? AND id_fornecedor <> ? LIMIT 1',
+        [cnpj, numId]
+      );
+
+      if (existeCnpj.length > 0) {
+        return NextResponse.json(
+          { message: 'Já existe outro fornecedor com este CNPJ.' },
+          { status: 409 }
+        );
+      }
+    }
+
+    if (tipo === 'F') {
+      const [existeCpf] = await conn.execute(
+        'SELECT id_fornecedor FROM fornecedores WHERE cpf = ? AND id_fornecedor <> ? LIMIT 1',
+        [cpf, numId]
+      );
+
+      if (existeCpf.length > 0) {
+        return NextResponse.json(
+          { message: 'Já existe outro fornecedor com este CPF.' },
+          { status: 409 }
+        );
+      }
+    }
+
+    const [result] = await conn.execute(
+      `
+        UPDATE fornecedores
+        SET
+          tipo = ?,
+          fornecedor = ?,
+          nome_fantasia = ?,
+          email = ?,
+          telefone = ?,
+          site = ?,
+          logradouro = ?,
+          numero = ?,
+          complemento = ?,
+          bairro = ?,
+          cep = ?,
+          cnpj = ?,
+          cpf = ?,
+          rg = ?,
+          limiteCredito = ?,
+          id_cidade = ?,
+          id_condicao = ?,
+          usuario = ?
+        WHERE id_fornecedor = ?
+      `,
+      [
+        tipo,
+        fornecedor,
+        nomeFantasia,
+        email || null,
+        telefone,
+        site || null,
+        logradouro || null,
+        numero || null,
+        complemento || null,
+        bairro || null,
+        cep,
+        tipo === 'J' ? cnpj : null,
+        tipo === 'F' ? cpf : null,
+        rg || null,
+        limiteCredito === '' || limiteCredito === null || limiteCredito === undefined
+          ? 0
+          : Number(limiteCredito),
+        idCidade,
+        idCondicao,
+        usuario,
+        numId,
+      ]
+    );
+
+    if (!result || result.affectedRows === 0) {
+      return NextResponse.json(
+        { message: 'Fornecedor não encontrado.' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      { message: 'Fornecedor atualizado com sucesso.' },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error('Erro ao atualizar fornecedor:', error);
+
+    return NextResponse.json(
+      {
+        message: 'Erro ao atualizar fornecedor.',
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  } finally {
+    if (conn) await conn.end();
+  }
+}
+
+export async function DELETE(request, context) {
+  let conn;
+
+  try {
+    const { id } = await context.params;
+    const numId = Number(id);
+
+    if (!numId || Number.isNaN(numId)) {
+      return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
+    }
+
+    conn = await getConnection();
+
+    const [result] = await conn.execute(
+      'DELETE FROM fornecedores WHERE id_fornecedor = ?',
+      [numId]
+    );
+
+    if (!result || result.affectedRows === 0) {
+      return NextResponse.json(
+        { message: 'Fornecedor não encontrado.' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      { message: 'Fornecedor excluído com sucesso.' },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error('Erro ao excluir fornecedor:', error);
+
+    return NextResponse.json(
+      {
+        message: 'Não foi possível excluir o fornecedor.',
+        error: error.message,
+      },
+      { status: 500 }
+    );
+  } finally {
+    if (conn) await conn.end();
+  }
+}
