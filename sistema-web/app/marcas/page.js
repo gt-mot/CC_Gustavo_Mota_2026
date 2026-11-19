@@ -1,55 +1,46 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
-const thStyle = {
-  borderBottom: '1px solid #d1d5db',
-  textAlign: 'left',
-  padding: 8,
-  color: '#111827',
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  borderBottom: '1px solid #e5e7eb',
-  padding: 8,
-  color: '#111827',
-};
-
-const tdEmptyStyle = {
-  padding: 8,
-  color: '#6b7280',
-  fontStyle: 'italic',
-};
-
-const inputStyle = {
-  padding: '6px 8px',
-  fontSize: 14,
-  border: '1px solid #9ca3af',
-  borderRadius: 4,
-  outline: 'none',
-  color: '#000000',
-  backgroundColor: '#ffffff',
-  width: '100%',
-  textTransform: 'uppercase',
-};
-
-const labelStyle = {
-  fontSize: 13,
-  color: '#111111',
-  fontWeight: 500,
-};
-
-const fieldStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
+import Botao from '@/components/ui/Botao';
+import Campo from '@/components/ui/Campo';
+import PainelCadastro from '@/components/ui/PainelCadastro';
+import Tabela from '@/components/ui/Tabela';
 
 function formatarData(data) {
   if (!data) return '-';
+
   return new Date(data).toLocaleDateString('pt-BR');
 }
+
+const colunasMarcas = [
+  {
+    id: 'id_marca',
+    titulo: 'ID',
+    renderizar: (registro) => registro.id_marca,
+  },
+  {
+    id: 'marca',
+    titulo: 'Marca',
+    renderizar: (registro) => registro.marca,
+  },
+  {
+    id: 'data_inclusao',
+    titulo: 'Data inclusão',
+    renderizar: (registro) =>
+      formatarData(registro.data_inclusao),
+  },
+  {
+    id: 'data_alteracao',
+    titulo: 'Última alteração',
+    renderizar: (registro) =>
+      formatarData(registro.data_alteracao),
+  },
+  {
+    id: 'usuario',
+    titulo: 'Usuário',
+    renderizar: (registro) => registro.usuario || '-',
+  },
+];
 
 export default function MarcasPage() {
   const usuarioPadrao = 'ADMIN';
@@ -76,8 +67,11 @@ export default function MarcasPage() {
       const resp = await fetch(url);
       const data = await resp.json();
 
-      if (Array.isArray(data)) setMarcas(data);
-      else setMarcas([]);
+      if (Array.isArray(data)) {
+        setMarcas(data);
+      } else {
+        setMarcas([]);
+      }
     } catch (error) {
       console.error('Erro ao carregar marcas:', error);
       setMarcas([]);
@@ -137,11 +131,14 @@ export default function MarcasPage() {
           body: JSON.stringify(payload),
         });
       } else if (modo === 'editar' && marcaEdicao) {
-        resp = await fetch(`/api/marcas/${marcaEdicao.id_marca}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        resp = await fetch(
+          `/api/marcas/${marcaEdicao.id_marca}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }
+        );
       } else {
         return;
       }
@@ -162,7 +159,9 @@ export default function MarcasPage() {
   }
 
   async function excluirMarca(reg) {
-    if (!confirm(`Confirma excluir a marca "${reg.marca}"?`)) return;
+    if (!confirm(`Confirma excluir a marca "${reg.marca}"?`)) {
+      return;
+    }
 
     try {
       const resp = await fetch(`/api/marcas/${reg.id_marca}`, {
@@ -183,208 +182,142 @@ export default function MarcasPage() {
     }
   }
 
-  return (
-    <div
-      style={{
-        fontFamily: 'Arial, sans-serif',
-        backgroundColor: '#e5e7eb',
-        minHeight: '100vh',
-        margin: 0,
-        padding: 24,
-      }}
-    >
-      <h1
-        style={{
-          textAlign: 'center',
-          marginBottom: 28,
-          color: '#111827',
+  const acoesCabecalho = (
+    <>
+      <Botao
+        variante={
+          modo === 'consulta' ? 'primario' : 'secundario'
+        }
+        onClick={() => {
+          setModo('consulta');
+          setMensagem('');
+          setErro('');
         }}
       >
-        Cadastros - Sistema da Loja
-      </h1>
+        Consulta
+      </Botao>
 
-      <div
-        style={{
-          background: '#ffffff',
-          maxWidth: 1100,
-          margin: '0 auto 32px auto',
-          padding: '24px 28px',
-          borderRadius: 8,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.10)',
-        }}
-      >
-        <div
+      <Botao onClick={abrirNovo}>
+        Cadastrar marca
+      </Botao>
+    </>
+  );
+
+  return (
+    <PainelCadastro
+      titulo="Marcas"
+      acoes={acoesCabecalho}
+    >
+      {(modo === 'novo' || modo === 'editar') && (
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 18,
-            gap: 16,
+            marginBottom: 24,
+            padding: 16,
+            border: '1px solid #d1d5db',
+            borderRadius: 6,
+            backgroundColor: '#f9fafb',
           }}
         >
-          <h2
+          <h3
             style={{
-              margin: 0,
-              fontSize: 22,
+              marginTop: 0,
+              marginBottom: 12,
+              fontSize: 18,
               color: '#111827',
             }}
           >
-            Marcas
-          </h2>
+            {modo === 'novo' ? 'Nova marca' : 'Editar marca'}
+          </h3>
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('consulta');
-                setMensagem('');
-                setErro('');
-              }}
+          {erro && (
+            <p
               style={{
-                padding: '8px 16px',
+                marginBottom: 12,
                 fontSize: 14,
-                borderRadius: 4,
-                border:
-                  modo === 'consulta'
-                    ? '1px solid #2563eb'
-                    : '1px solid #d1d5db',
-                cursor: 'pointer',
-                backgroundColor: '#ffffff',
-                color: modo === 'consulta' ? '#2563eb' : '#111827',
+                color: '#dc2626',
               }}
             >
-              Consulta
-            </button>
+              {erro}
+            </p>
+          )}
 
-            <button
-              type="button"
-              onClick={abrirNovo}
+          {mensagem && (
+            <p
               style={{
-                padding: '8px 16px',
+                marginBottom: 12,
                 fontSize: 14,
-                borderRadius: 4,
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
+                color: '#16a34a',
               }}
             >
-              Cadastrar marca
-            </button>
-          </div>
-        </div>
+              {mensagem}
+            </p>
+          )}
 
-        {(modo === 'novo' || modo === 'editar') && (
-          <form
-            onSubmit={handleSubmit}
+          <div
             style={{
-              marginBottom: 24,
-              padding: 16,
-              border: '1px solid #d1d5db',
-              borderRadius: 6,
-              backgroundColor: '#f9fafb',
+              width: '100%',
+              maxWidth: 420,
             }}
           >
-            <h3
-              style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                color: '#111827',
-              }}
+            <Campo
+              rotulo="Marca"
+              id="marca"
+              name="marca"
+              maxLength={50}
+              required
+              maiusculas
+              value={marca}
+              onChange={(e) =>
+                setMarca(e.target.value.toUpperCase())
+              }
+            />
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 16,
+            }}
+          >
+            <Botao
+              variante="secundario"
+              onClick={fecharForm}
             >
-              {modo === 'novo' ? 'Nova marca' : 'Editar marca'}
-            </h3>
+              Cancelar
+            </Botao>
 
-            {erro && (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#dc2626' }}>
-                {erro}
-              </p>
-            )}
+            <Botao type="submit">
+              Salvar
+            </Botao>
+          </div>
+        </form>
+      )}
 
-            {mensagem && (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#16a34a' }}>
-                {mensagem}
-              </p>
-            )}
-
-            <div
-  style={{
-    display: 'grid',
-    gridTemplateColumns: '420px',
-    gap: '14px 18px',
-  }}
->
-              <div style={fieldStyle}>
-                <label htmlFor="marca" style={labelStyle}>
-                  Marca
-                </label>
-                <input
-                  type="text"
-                  id="marca"
-                  maxLength={50}
-                  required
-                  value={marca}
-                  onChange={(e) => setMarca(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: 8,
-                marginTop: 16,
-              }}
-            >
-              <button
-                type="button"
-                onClick={fecharForm}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                }}
-              >
-                Salvar
-              </button>
-            </div>
-          </form>
-        )}
-
-        {modo === 'consulta' && (
-          <>
+      {modo === 'consulta' && (
+        <>
+          <div
+            style={{
+              marginBottom: 16,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
             <div
               style={{
-                marginBottom: 16,
-                display: 'flex',
-                gap: 8,
-                alignItems: 'center',
+                width: 260,
+                maxWidth: '100%',
+                minWidth: 0,
               }}
             >
-              <input
-                type="text"
+              <Campo
+                id="filtro-marcas"
+                aria-label="Pesquisar marcas"
                 placeholder="Digite o nome da marca..."
                 value={filtro}
                 onChange={(e) => {
@@ -392,127 +325,48 @@ export default function MarcasPage() {
                   setFiltro(valor);
                   carregarMarcas(valor);
                 }}
-                style={{
-                  padding: '6px 8px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #9ca3af',
-                  minWidth: 260,
-                  color: '#000000',
-                  backgroundColor: '#ffffff',
-                }}
               />
-
-              <button
-                type="button"
-                onClick={() => {
-                  setFiltro('');
-                  carregarMarcas('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Limpar
-              </button>
             </div>
 
-            <h3
-              style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                borderBottom: '1px solid #d1d5db',
-                paddingBottom: 6,
-                color: '#111827',
+            <Botao
+              variante="secundario"
+              tamanho="pequeno"
+              onClick={() => {
+                setFiltro('');
+                carregarMarcas('');
               }}
             >
-              Marcas cadastradas
-            </h3>
+              Limpar
+            </Botao>
+          </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: 14,
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th style={thStyle}>ID</th>
-                    <th style={thStyle}>Marca</th>
-                    <th style={thStyle}>Data inclusão</th>
-                    <th style={thStyle}>Última alteração</th>
-                    <th style={thStyle}>Usuário</th>
-                    <th style={thStyle}>Ações</th>
-                  </tr>
-                </thead>
+          <Tabela
+            titulo="Marcas cadastradas"
+            colunas={colunasMarcas}
+            dados={marcas}
+            chaveLinha={(registro) => registro.id_marca}
+            mensagemVazia="Nenhuma marca encontrada."
+            renderizarAcoes={(registro) => (
+              <>
+                <Botao
+                  tamanho="pequeno"
+                  onClick={() => abrirEdicao(registro)}
+                >
+                  Editar
+                </Botao>
 
-                <tbody>
-                  {marcas.length === 0 && (
-                    <tr>
-                      <td colSpan={6} style={tdEmptyStyle}>
-                        Nenhuma marca encontrada.
-                      </td>
-                    </tr>
-                  )}
-
-                  {marcas.map((m) => (
-                    <tr key={m.id_marca}>
-                      <td style={tdStyle}>{m.id_marca}</td>
-                      <td style={tdStyle}>{m.marca}</td>
-                      <td style={tdStyle}>{formatarData(m.data_inclusao)}</td>
-                      <td style={tdStyle}>{formatarData(m.data_alteracao)}</td>
-                      <td style={tdStyle}>{m.usuario || '-'}</td>
-                      <td style={tdStyle}>
-                        <button
-                          type="button"
-                          onClick={() => abrirEdicao(m)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            marginRight: 4,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#3b82f6',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Editar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => excluirMarca(m)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#ef4444',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                <Botao
+                  variante="perigo"
+                  tamanho="pequeno"
+                  onClick={() => excluirMarca(registro)}
+                >
+                  Excluir
+                </Botao>
+              </>
+            )}
+          />
+        </>
+      )}
+    </PainelCadastro>
   );
 }

@@ -1,55 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
-const inputStyle = {
-  padding: '6px 8px',
-  fontSize: 14,
-  border: '1px solid #9ca3af',
-  borderRadius: 4,
-  outline: 'none',
-  color: '#000000',
-  backgroundColor: '#ffffff',
-  width: '100%',
-  textTransform: 'uppercase',
-};
-
-const labelStyle = {
-  fontSize: 13,
-  color: '#111111',
-  fontWeight: 500,
-};
-
-const fieldStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
-const thStyle = {
-  borderBottom: '1px solid #d1d5db',
-  textAlign: 'left',
-  padding: 8,
-  color: '#111827',
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  borderBottom: '1px solid #e5e7eb',
-  padding: 8,
-  color: '#111827',
-};
-
-const tdEmptyStyle = {
-  padding: 8,
-  color: '#6b7280',
-  fontStyle: 'italic',
-};
+import Botao from '@/components/ui/Botao';
+import Campo from '@/components/ui/Campo';
+import PainelCadastro from '@/components/ui/PainelCadastro';
+import Tabela from '@/components/ui/Tabela';
 
 function formatarData(data) {
   if (!data) return '-';
 
   const dataObj = new Date(data);
+
   if (Number.isNaN(dataObj.getTime())) return '-';
 
   return dataObj.toLocaleString('pt-BR', {
@@ -61,6 +22,56 @@ function formatarData(data) {
     second: '2-digit',
   });
 }
+
+const colunasPaises = [
+  {
+    id: 'id_pais',
+    titulo: 'ID',
+    renderizar: (registro) =>
+      registro.idpais || registro.id_pais,
+  },
+  {
+    id: 'pais',
+    titulo: 'País',
+    renderizar: (registro) => registro.pais,
+  },
+  {
+    id: 'sigla',
+    titulo: 'Sigla',
+    renderizar: (registro) => registro.sigla,
+  },
+  {
+    id: 'ddi',
+    titulo: 'DDI',
+    renderizar: (registro) => registro.ddi,
+  },
+  {
+    id: 'moeda',
+    titulo: 'Moeda',
+    renderizar: (registro) => registro.moeda,
+  },
+  {
+    id: 'data_inclusao',
+    titulo: 'Data inclusão',
+    renderizar: (registro) =>
+      formatarData(
+        registro.datainclusao || registro.data_inclusao
+      ),
+  },
+  {
+    id: 'data_alteracao',
+    titulo: 'Última alteração',
+    renderizar: (registro) =>
+      formatarData(
+        registro.dataalteracao || registro.data_alteracao
+      ),
+  },
+  {
+    id: 'usuario',
+    titulo: 'Usuário',
+    renderizar: (registro) => registro.usuario || '-',
+  },
+];
 
 export default function PaisesPage() {
   const usuario = 'ADMIN';
@@ -183,7 +194,9 @@ export default function PaisesPage() {
       let resp;
 
       if (modo === 'editar' && paisEdicao) {
-        resp = await fetch(`/api/paises/${paisEdicao.idpais || paisEdicao.id_pais}`, {
+        const id = paisEdicao.idpais || paisEdicao.id_pais;
+
+        resp = await fetch(`/api/paises/${id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -212,355 +225,331 @@ export default function PaisesPage() {
   }
 
   async function excluirPais(reg) {
-    const id = reg.idpais || reg.id_pais;
+  const id = Number(reg.id_pais ?? reg.idpais);
 
-    if (!confirm(`Confirma excluir o país ${reg.pais}?`)) return;
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    console.error('Registro com ID inválido:', reg);
+    alert('Não foi possível identificar o país para excluir.');
+    return;
+  }
 
-    try {
-      const resp = await fetch(`/api/paises/${id}`, {
-        method: 'DELETE',
+  if (!window.confirm(`Confirma excluir o país ${reg.pais}?`)) {
+    return;
+  }
+
+  const url = `/api/paises/${id}`;
+
+  try {
+    const resp = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+
+    const tipoConteudo = resp.headers.get('content-type') || '';
+
+    if (!tipoConteudo.includes('application/json')) {
+      const respostaTexto = await resp.text();
+
+      console.error('Resposta inesperada ao excluir país:', {
+        urlSolicitada: url,
+        urlResposta: resp.url,
+        status: resp.status,
+        tipoConteudo,
+        resposta: respostaTexto.slice(0, 1000),
       });
 
-      const data = await resp.json();
-
-      if (!resp.ok) {
-        alert(data.message || 'Erro ao excluir país.');
-        return;
-      }
-
-      await carregarPaises(filtro);
-    } catch (error) {
-      console.error('Erro ao excluir país', error);
-      alert('Erro de conexão ao excluir.');
+      throw new Error(
+        `A exclusão recebeu uma resposta que não é JSON ` +
+        `(HTTP ${resp.status}). Confira o terminal e a rota ${url}.`
+      );
     }
+
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      alert(data?.message || `Erro ao excluir país (HTTP ${resp.status}).`);
+      return;
+    }
+
+    await carregarPaises(filtro);
+    alert(data?.message || 'País excluído com sucesso.');
+  } catch (error) {
+    console.error('Erro ao excluir país:', error);
+    alert(error.message || 'Não foi possível concluir a exclusão.');
   }
+}
 
   function limparFiltro() {
     setFiltro('');
     carregarPaises('');
   }
 
-  return (
-    <div style={{ fontFamily: 'Arial, sans-serif', backgroundColor: '#e5e7eb', minHeight: '100vh', margin: 0, padding: 24 }}>
-      <h1 style={{ textAlign: 'center', marginBottom: 28, color: '#111827' }}>
-        Cadastros - Sistema da Loja
-      </h1>
-
-      <div
-        style={{
-          background: '#ffffff',
-          maxWidth: 1400,
-          margin: '0 auto 32px auto',
-          padding: '24px 28px',
-          borderRadius: 8,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.10)',
+  const acoesCabecalho = (
+    <>
+      <Botao
+        variante={
+          modo === 'consulta' ? 'primario' : 'secundario'
+        }
+        onClick={() => {
+          setModo('consulta');
+          setMensagem('');
+          setErro('');
         }}
       >
-        <div
+        Consulta
+      </Botao>
+
+      <Botao onClick={abrirNovo}>
+        Cadastrar país
+      </Botao>
+    </>
+  );
+
+  return (
+    <PainelCadastro
+      titulo="Países"
+      acoes={acoesCabecalho}
+    >
+      {(modo === 'novo' || modo === 'editar') && (
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 18,
-            gap: 16,
+            marginBottom: 24,
+            padding: 16,
+            border: '1px solid #d1d5db',
+            borderRadius: 6,
+            backgroundColor: '#f9fafb',
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 22, color: '#111827' }}>Países</h2>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('consulta');
-                setMensagem('');
-                setErro('');
-              }}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: modo === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                cursor: 'pointer',
-                backgroundColor: '#ffffff',
-                color: modo === 'consulta' ? '#2563eb' : '#111827',
-              }}
-            >
-              Consulta
-            </button>
-
-            <button
-              type="button"
-              onClick={abrirNovo}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
-              }}
-            >
-              Cadastrar país
-            </button>
-          </div>
-        </div>
-
-        {(modo === 'novo' || modo === 'editar') && (
-          <form
-            onSubmit={handleSubmit}
+          <h3
             style={{
-              marginBottom: 24,
-              padding: 16,
-              border: '1px solid #d1d5db',
-              borderRadius: 6,
-              backgroundColor: '#f9fafb',
+              marginTop: 0,
+              marginBottom: 12,
+              fontSize: 18,
+              color: '#111827',
             }}
           >
-            <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 18, color: '#111827' }}>
-              {modo === 'novo' ? 'Novo país' : 'Editar país'}
-            </h3>
+            {modo === 'novo' ? 'Novo país' : 'Editar país'}
+          </h3>
 
-            <p style={{ marginTop: 0, marginBottom: 16, fontSize: 13, color: '#6b7280' }}>
-              Campos marcados com * são obrigatórios.
+          <p
+            style={{
+              marginTop: 0,
+              marginBottom: 16,
+              fontSize: 13,
+              color: '#6b7280',
+            }}
+          >
+            Campos marcados com * são obrigatórios.
+          </p>
+
+          {erro && (
+            <p
+              style={{
+                marginBottom: 12,
+                fontSize: 14,
+                color: '#dc2626',
+              }}
+            >
+              {erro}
             </p>
+          )}
 
-            {erro ? (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#dc2626' }}>{erro}</p>
-            ) : null}
+          {mensagem && (
+            <p
+              style={{
+                marginBottom: 12,
+                fontSize: 14,
+                color: '#16a34a',
+              }}
+            >
+              {mensagem}
+            </p>
+          )}
 
-            {mensagem ? (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#16a34a' }}>{mensagem}</p>
-            ) : null}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '14px 18px',
+            }}
+          >
+            <div
+              style={{
+                flex: '2 1 240px',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                rotulo="País *"
+                id="pais"
+                name="pais"
+                maxLength={50}
+                required
+                maiusculas
+                value={pais}
+                onChange={(e) =>
+                  setPais(e.target.value.toUpperCase())
+                }
+              />
+            </div>
 
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: '2fr 1fr 1fr 1.5fr',
-                gap: '14px 18px',
+                flex: '1 1 120px',
+                minWidth: 0,
               }}
             >
-              <div style={fieldStyle}>
-                <label htmlFor="pais" style={labelStyle}>
-                  País *
-                </label>
-                <input
-                  type="text"
-                  id="pais"
-                  maxLength={50}
-                  required
-                  value={pais}
-                  onChange={(e) => setPais(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="sigla" style={labelStyle}>
-                  Sigla *
-                </label>
-                <input
-                  type="text"
-                  id="sigla"
-                  maxLength={3}
-                  required
-                  value={sigla}
-                  onChange={(e) => setSigla(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="ddi" style={labelStyle}>
-                  DDI *
-                </label>
-                <input
-                  type="text"
-                  id="ddi"
-                  maxLength={5}
-                  required
-                  value={ddi}
-                  onChange={(e) => setDdi(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="moeda" style={labelStyle}>
-                  Moeda *
-                </label>
-                <input
-                  type="text"
-                  id="moeda"
-                  maxLength={25}
-                  required
-                  value={moeda}
-                  onChange={(e) => setMoeda(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
+              <Campo
+                rotulo="Sigla *"
+                id="sigla"
+                name="sigla"
+                maxLength={3}
+                required
+                maiusculas
+                value={sigla}
+                onChange={(e) =>
+                  setSigla(e.target.value.toUpperCase())
+                }
+              />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <button
-                type="button"
-                onClick={fecharForm}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                }}
-              >
-                Salvar
-              </button>
+            <div
+              style={{
+                flex: '1 1 120px',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                rotulo="DDI *"
+                id="ddi"
+                name="ddi"
+                maxLength={5}
+                inputMode="numeric"
+                required
+                value={ddi}
+                onChange={(e) =>
+                  setDdi(e.target.value.replace(/[^\d+]/g, '').slice(0, 5))
+                }
+              />
             </div>
-          </form>
-        )}
 
-        {modo === 'consulta' && (
-          <>
-            <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input
-                type="text"
+            <div
+              style={{
+                flex: '1.5 1 180px',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                rotulo="Moeda *"
+                id="moeda"
+                name="moeda"
+                maxLength={25}
+                required
+                maiusculas
+                value={moeda}
+                onChange={(e) =>
+                  setMoeda(e.target.value.toUpperCase())
+                }
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 16,
+            }}
+          >
+            <Botao
+              variante="secundario"
+              onClick={fecharForm}
+            >
+              Cancelar
+            </Botao>
+
+            <Botao type="submit">
+              Salvar
+            </Botao>
+          </div>
+        </form>
+      )}
+
+      {modo === 'consulta' && (
+        <>
+          <div
+            style={{
+              marginBottom: 16,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 420,
+                maxWidth: '100%',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                id="filtro-paises"
+                aria-label="Pesquisar países"
                 placeholder="Digite país, sigla, ddi, moeda ou usuário..."
+                maiusculas
                 value={filtro}
                 onChange={(e) => {
                   const valor = e.target.value;
                   setFiltro(valor);
                   carregarPaises(valor);
                 }}
-                style={{
-                  ...inputStyle,
-                  maxWidth: 420,
-                }}
               />
-
-              <button
-                type="button"
-                onClick={limparFiltro}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Limpar
-              </button>
             </div>
 
-            <h3
-              style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                borderBottom: '1px solid #d1d5db',
-                paddingBottom: 6,
-                color: '#111827',
-              }}
+            <Botao
+              variante="secundario"
+              tamanho="pequeno"
+              onClick={limparFiltro}
             >
-              Países cadastrados
-            </h3>
+              Limpar
+            </Botao>
+          </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>ID</th>
-                    <th style={thStyle}>País</th>
-                    <th style={thStyle}>Sigla</th>
-                    <th style={thStyle}>DDI</th>
-                    <th style={thStyle}>Moeda</th>
-                    <th style={thStyle}>Data inclusão</th>
-                    <th style={thStyle}>Última alteração</th>
-                    <th style={thStyle}>Usuário</th>
-                    <th style={thStyle}>Ações</th>
-                  </tr>
-                </thead>
+          <Tabela
+            titulo="Países cadastrados"
+            colunas={colunasPaises}
+            dados={paises}
+            chaveLinha={(registro) =>
+              registro.idpais || registro.id_pais
+            }
+            mensagemVazia="Nenhum país encontrado."
+            renderizarAcoes={(registro) => (
+              <>
+                <Botao
+                  tamanho="pequeno"
+                  onClick={() => abrirEdicao(registro)}
+                >
+                  Editar
+                </Botao>
 
-                <tbody>
-                  {paises.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} style={tdEmptyStyle}>
-                        Nenhum país encontrado.
-                      </td>
-                    </tr>
-                  ) : (
-                    paises.map((p) => (
-                      <tr key={p.idpais || p.id_pais}>
-                        <td style={tdStyle}>{p.idpais || p.id_pais}</td>
-                        <td style={tdStyle}>{p.pais}</td>
-                        <td style={tdStyle}>{p.sigla}</td>
-                        <td style={tdStyle}>{p.ddi}</td>
-                        <td style={tdStyle}>{p.moeda}</td>
-                        <td style={tdStyle}>{formatarData(p.datainclusao || p.data_inclusao)}</td>
-                        <td style={tdStyle}>{formatarData(p.dataalteracao || p.data_alteracao)}</td>
-                        <td style={tdStyle}>{p.usuario || '-'}</td>
-                        <td style={tdStyle}>
-                          <button
-                            type="button"
-                            onClick={() => abrirEdicao(p)}
-                            style={{
-                              padding: '4px 8px',
-                              fontSize: 12,
-                              marginRight: 4,
-                              borderRadius: 4,
-                              border: 'none',
-                              cursor: 'pointer',
-                              backgroundColor: '#3b82f6',
-                              color: '#ffffff',
-                            }}
-                          >
-                            Editar
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => excluirPais(p)}
-                            style={{
-                              padding: '4px 8px',
-                              fontSize: 12,
-                              borderRadius: 4,
-                              border: 'none',
-                              cursor: 'pointer',
-                              backgroundColor: '#ef4444',
-                              color: '#ffffff',
-                            }}
-                          >
-                            Excluir
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                <Botao
+                  variante="perigo"
+                  tamanho="pequeno"
+                  onClick={() => excluirPais(registro)}
+                >
+                  Excluir
+                </Botao>
+              </>
+            )}
+          />
+        </>
+      )}
+    </PainelCadastro>
   );
 }

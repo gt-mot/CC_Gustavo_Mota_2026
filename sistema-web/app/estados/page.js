@@ -1,38 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
-const thStyle = {
-  borderBottom: '1px solid #d1d5db',
-  textAlign: 'left',
-  padding: 8,
-  color: '#111827',
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  borderBottom: '1px solid #e5e7eb',
-  padding: 8,
-  color: '#111827',
-};
-
-const tdEmptyStyle = {
-  padding: 8,
-  color: '#6b7280',
-  fontStyle: 'italic',
-};
-
-const inputStyle = {
-  padding: '6px 8px',
-  fontSize: 14,
-  border: '1px solid #9ca3af',
-  borderRadius: 4,
-  outline: 'none',
-  color: '#000000',
-  backgroundColor: '#ffffff',
-  width: '100%',
-  textTransform: 'uppercase',
-};
+import Botao from '@/components/ui/Botao';
+import Campo from '@/components/ui/Campo';
+import PainelCadastro from '@/components/ui/PainelCadastro';
+import Tabela from '@/components/ui/Tabela';
 
 const selectStyle = {
   padding: '6px 8px',
@@ -45,22 +17,11 @@ const selectStyle = {
   width: '100%',
 };
 
-const labelStyle = {
-  fontSize: 13,
-  color: '#111111',
-  fontWeight: 500,
-};
-
-const fieldStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
 function formatarData(data) {
   if (!data) return '-';
 
   const dataObj = new Date(data);
+
   if (Number.isNaN(dataObj.getTime())) return '-';
 
   return dataObj.toLocaleString('pt-BR', {
@@ -72,6 +33,46 @@ function formatarData(data) {
     second: '2-digit',
   });
 }
+
+const colunasEstados = [
+  {
+    id: 'id_estado',
+    titulo: 'ID',
+    renderizar: (registro) => registro.id_estado,
+  },
+  {
+    id: 'estado',
+    titulo: 'Estado',
+    renderizar: (registro) => registro.estado,
+  },
+  {
+    id: 'uf',
+    titulo: 'UF',
+    renderizar: (registro) => registro.uf,
+  },
+  {
+    id: 'pais',
+    titulo: 'País',
+    renderizar: (registro) => registro.pais,
+  },
+  {
+    id: 'data_inclusao',
+    titulo: 'Data inclusão',
+    renderizar: (registro) =>
+      formatarData(registro.data_inclusao),
+  },
+  {
+    id: 'data_alteracao',
+    titulo: 'Última alteração',
+    renderizar: (registro) =>
+      formatarData(registro.data_alteracao),
+  },
+  {
+    id: 'usuario',
+    titulo: 'Usuário',
+    renderizar: (registro) => registro.usuario || '-',
+  },
+];
 
 export default function EstadosPage() {
   const usuario = 'ADMIN';
@@ -113,7 +114,10 @@ export default function EstadosPage() {
       } else if (data && Array.isArray(data.data)) {
         setEstados(data.data);
       } else {
-        console.error('Resposta inesperada de /api/estados:', data);
+        console.error(
+          'Resposta inesperada de /api/estados:',
+          data
+        );
         setEstados([]);
       }
     } catch (e) {
@@ -138,7 +142,10 @@ export default function EstadosPage() {
       } else if (data && Array.isArray(data.data)) {
         setPaises(data.data);
       } else {
-        console.error('Resposta inesperada de /api/paises:', data);
+        console.error(
+          'Resposta inesperada de /api/paises:',
+          data
+        );
         setPaises([]);
       }
     } catch (e) {
@@ -212,11 +219,14 @@ export default function EstadosPage() {
       let resp;
 
       if (modo === 'editar' && estadoEdicao) {
-        resp = await fetch(`/api/estados/${estadoEdicao.id_estado}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
+        resp = await fetch(
+          `/api/estados/${estadoEdicao.id_estado}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          }
+        );
       } else {
         resp = await fetch('/api/estados', {
           method: 'POST',
@@ -241,12 +251,19 @@ export default function EstadosPage() {
   }
 
   async function excluirEstado(reg) {
-    if (!confirm(`Confirma excluir o estado "${reg.estado}"?`)) return;
+    if (
+      !confirm(`Confirma excluir o estado "${reg.estado}"?`)
+    ) {
+      return;
+    }
 
     try {
-      const resp = await fetch(`/api/estados/${reg.id_estado}`, {
-        method: 'DELETE',
-      });
+      const resp = await fetch(
+        `/api/estados/${reg.id_estado}`,
+        {
+          method: 'DELETE',
+        }
+      );
 
       const data = await resp.json();
 
@@ -267,324 +284,280 @@ export default function EstadosPage() {
     carregarEstados('');
   }
 
-  const estadosFiltrados = estados.filter((e) => {
+  const estadosFiltrados = estados.filter((registro) => {
     if (!filtro.trim()) return true;
 
     const texto = filtro.trim().toLowerCase();
 
     return (
-      (e.estado || '').toLowerCase().includes(texto) ||
-      (e.uf || '').toLowerCase().includes(texto) ||
-      (e.pais || '').toLowerCase().includes(texto) ||
-      (e.usuario || '').toLowerCase().includes(texto)
+      (registro.estado || '').toLowerCase().includes(texto) ||
+      (registro.uf || '').toLowerCase().includes(texto) ||
+      (registro.pais || '').toLowerCase().includes(texto) ||
+      (registro.usuario || '').toLowerCase().includes(texto)
     );
   });
 
-  return (
-    <div style={{ fontFamily: 'Arial, sans-serif', backgroundColor: '#e5e7eb', minHeight: '100vh', margin: 0, padding: 24 }}>
-      <h1 style={{ textAlign: 'center', marginBottom: 28, color: '#111827' }}>
-        Cadastros - Sistema da Loja
-      </h1>
-
-      <div
-        style={{
-          background: '#ffffff',
-          maxWidth: 1500,
-          margin: '0 auto 32px auto',
-          padding: '24px 28px',
-          borderRadius: 8,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.10)',
+  const acoesCabecalho = (
+    <>
+      <Botao
+        variante={
+          modo === 'consulta' ? 'primario' : 'secundario'
+        }
+        onClick={() => {
+          setModo('consulta');
+          setMensagem('');
+          setErro('');
         }}
       >
-        <div
+        Consulta
+      </Botao>
+
+      <Botao onClick={abrirNovo}>
+        Cadastrar estado
+      </Botao>
+    </>
+  );
+
+  return (
+    <PainelCadastro
+      titulo="Estados"
+      acoes={acoesCabecalho}
+    >
+      {(modo === 'novo' || modo === 'editar') && (
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 18,
-            gap: 16,
+            marginBottom: 24,
+            padding: 16,
+            border: '1px solid #d1d5db',
+            borderRadius: 6,
+            backgroundColor: '#f9fafb',
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 22, color: '#111827' }}>Estados</h2>
-
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('consulta');
-                setMensagem('');
-                setErro('');
-              }}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: modo === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                cursor: 'pointer',
-                backgroundColor: '#ffffff',
-                color: modo === 'consulta' ? '#2563eb' : '#111827',
-              }}
-            >
-              Consulta
-            </button>
-
-            <button
-              type="button"
-              onClick={abrirNovo}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
-              }}
-            >
-              Cadastrar estado
-            </button>
-          </div>
-        </div>
-
-        {(modo === 'novo' || modo === 'editar') && (
-          <form
-            onSubmit={handleSubmit}
+          <h3
             style={{
-              marginBottom: 24,
-              padding: 16,
-              border: '1px solid #d1d5db',
-              borderRadius: 6,
-              backgroundColor: '#f9fafb',
+              marginTop: 0,
+              marginBottom: 12,
+              fontSize: 18,
+              color: '#111827',
             }}
           >
-            <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 18, color: '#111827' }}>
-              {modo === 'novo' ? 'Novo estado' : 'Editar estado'}
-            </h3>
+            {modo === 'novo' ? 'Novo estado' : 'Editar estado'}
+          </h3>
 
-            <p style={{ marginTop: 0, marginBottom: 16, fontSize: 13, color: '#6b7280' }}>
-              Campos marcados com * são obrigatórios.
+          <p
+            style={{
+              marginTop: 0,
+              marginBottom: 16,
+              fontSize: 13,
+              color: '#6b7280',
+            }}
+          >
+            Campos marcados com * são obrigatórios.
+          </p>
+
+          {erro && (
+            <p
+              style={{
+                marginBottom: 12,
+                fontSize: 14,
+                color: '#dc2626',
+              }}
+            >
+              {erro}
             </p>
+          )}
 
-            {erro ? (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#dc2626' }}>{erro}</p>
-            ) : null}
+          {mensagem && (
+            <p
+              style={{
+                marginBottom: 12,
+                fontSize: 14,
+                color: '#16a34a',
+              }}
+            >
+              {mensagem}
+            </p>
+          )}
 
-            {mensagem ? (
-              <p style={{ marginBottom: 12, fontSize: 14, color: '#16a34a' }}>{mensagem}</p>
-            ) : null}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '14px 18px',
+            }}
+          >
+            <div
+              style={{
+                flex: '2 1 260px',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                rotulo="Estado *"
+                id="estado"
+                name="estado"
+                maxLength={50}
+                required
+                maiusculas
+                value={estado}
+                onChange={(e) =>
+                  setEstado(e.target.value.toUpperCase())
+                }
+              />
+            </div>
 
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: '2fr 1fr 2fr',
-                gap: '14px 18px',
+                flex: '1 1 120px',
+                minWidth: 0,
               }}
             >
-              <div style={fieldStyle}>
-                <label htmlFor="estado" style={labelStyle}>
-                  Estado *
-                </label>
-                <input
-                  type="text"
-                  id="estado"
-                  maxLength={50}
-                  required
-                  value={estado}
-                  onChange={(e) => setEstado(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="uf" style={labelStyle}>
-                  UF *
-                </label>
-                <input
-                  type="text"
-                  id="uf"
-                  maxLength={3}
-                  required
-                  value={uf}
-                  onChange={(e) => setUf(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="id_pais" style={labelStyle}>
-                  País *
-                </label>
-                <select
-                  id="id_pais"
-                  required
-                  value={idPais}
-                  onChange={(e) => setIdPais(e.target.value)}
-                  style={selectStyle}
-                >
-                  <option value="">Selecione...</option>
-                  {paises.map((p) => (
-                    <option key={p.id_pais || p.idpais} value={p.id_pais || p.idpais}>
-                      {p.pais}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Campo
+                rotulo="UF *"
+                id="uf"
+                name="uf"
+                maxLength={3}
+                required
+                maiusculas
+                value={uf}
+                onChange={(e) =>
+                  setUf(e.target.value.toUpperCase())
+                }
+              />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
-              <button
-                type="button"
-                onClick={fecharForm}
+            <div
+              style={{
+                flex: '2 1 260px',
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <label
+                htmlFor="id_pais"
                 style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
+                  fontSize: 13,
+                  color: '#111111',
+                  fontWeight: 500,
                 }}
               >
-                Cancelar
-              </button>
+                País *
+              </label>
 
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                }}
+              <select
+                id="id_pais"
+                name="id_pais"
+                required
+                value={idPais}
+                onChange={(e) => setIdPais(e.target.value)}
+                style={selectStyle}
               >
-                Salvar
-              </button>
+                <option value="">
+                  Selecione...
+                </option>
+
+                {paises.map((registro) => (
+                  <option
+                    key={registro.id_pais || registro.idpais}
+                    value={registro.id_pais || registro.idpais}
+                  >
+                    {registro.pais}
+                  </option>
+                ))}
+              </select>
             </div>
-          </form>
-        )}
+          </div>
 
-        {modo === 'consulta' && (
-          <>
-            <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input
-                type="text"
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 16,
+            }}
+          >
+            <Botao
+              variante="secundario"
+              onClick={fecharForm}
+            >
+              Cancelar
+            </Botao>
+
+            <Botao type="submit">
+              Salvar
+            </Botao>
+          </div>
+        </form>
+      )}
+
+      {modo === 'consulta' && (
+        <>
+          <div
+            style={{
+              marginBottom: 16,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
+            <div
+              style={{
+                width: 420,
+                maxWidth: '100%',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                id="filtro-estados"
+                aria-label="Pesquisar estados"
                 placeholder="Digite estado, UF, país ou usuário..."
+                maiusculas
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
-                style={{
-                  ...inputStyle,
-                  maxWidth: 420,
-                }}
               />
-
-              <button
-                type="button"
-                onClick={limparFiltro}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Limpar
-              </button>
             </div>
 
-            <h3
-              style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                borderBottom: '1px solid #d1d5db',
-                paddingBottom: 6,
-                color: '#111827',
-              }}
+            <Botao
+              variante="secundario"
+              tamanho="pequeno"
+              onClick={limparFiltro}
             >
-              Estados cadastrados
-            </h3>
+              Limpar
+            </Botao>
+          </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>ID</th>
-                    <th style={thStyle}>Estado</th>
-                    <th style={thStyle}>UF</th>
-                    <th style={thStyle}>País</th>
-                    <th style={thStyle}>Data inclusão</th>
-                    <th style={thStyle}>Última alteração</th>
-                    <th style={thStyle}>Usuário</th>
-                    <th style={thStyle}>Ações</th>
-                  </tr>
-                </thead>
+          <Tabela
+            titulo="Estados cadastrados"
+            colunas={colunasEstados}
+            dados={estadosFiltrados}
+            chaveLinha={(registro) => registro.id_estado}
+            mensagemVazia="Nenhum estado encontrado."
+            renderizarAcoes={(registro) => (
+              <>
+                <Botao
+                  tamanho="pequeno"
+                  onClick={() => abrirEdicao(registro)}
+                >
+                  Editar
+                </Botao>
 
-                <tbody>
-                  {estadosFiltrados.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} style={tdEmptyStyle}>
-                        Nenhum estado encontrado.
-                      </td>
-                    </tr>
-                  ) : (
-                    estadosFiltrados.map((e) => (
-                      <tr key={e.id_estado}>
-                        <td style={tdStyle}>{e.id_estado}</td>
-                        <td style={tdStyle}>{e.estado}</td>
-                        <td style={tdStyle}>{e.uf}</td>
-                        <td style={tdStyle}>{e.pais}</td>
-                        <td style={tdStyle}>{formatarData(e.data_inclusao)}</td>
-                        <td style={tdStyle}>{formatarData(e.data_alteracao)}</td>
-                        <td style={tdStyle}>{e.usuario || '-'}</td>
-                        <td style={tdStyle}>
-                          <button
-                            type="button"
-                            onClick={() => abrirEdicao(e)}
-                            style={{
-                              padding: '4px 8px',
-                              fontSize: 12,
-                              marginRight: 4,
-                              borderRadius: 4,
-                              border: 'none',
-                              cursor: 'pointer',
-                              backgroundColor: '#3b82f6',
-                              color: '#ffffff',
-                            }}
-                          >
-                            Editar
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => excluirEstado(e)}
-                            style={{
-                              padding: '4px 8px',
-                              fontSize: 12,
-                              borderRadius: 4,
-                              border: 'none',
-                              cursor: 'pointer',
-                              backgroundColor: '#ef4444',
-                              color: '#ffffff',
-                            }}
-                          >
-                            Excluir
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                <Botao
+                  variante="perigo"
+                  tamanho="pequeno"
+                  onClick={() => excluirEstado(registro)}
+                >
+                  Excluir
+                </Botao>
+              </>
+            )}
+          />
+        </>
+      )}
+    </PainelCadastro>
   );
 }

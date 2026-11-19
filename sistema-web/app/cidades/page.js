@@ -1,37 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-
-const thStyle = {
-  borderBottom: '1px solid #d1d5db',
-  textAlign: 'left',
-  padding: 8,
-  color: '#111827',
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  borderBottom: '1px solid #e5e7eb',
-  padding: 8,
-  color: '#111827',
-};
-
-const tdEmptyStyle = {
-  padding: 8,
-  color: '#6b7280',
-  fontStyle: 'italic',
-};
-
-const inputStyle = {
-  padding: '6px 8px',
-  fontSize: 14,
-  border: '1px solid #9ca3af',
-  borderRadius: 4,
-  outline: 'none',
-  color: '#000000',
-  backgroundColor: '#ffffff',
-  textTransform: 'uppercase',
-};
+import Botao from '@/components/ui/Botao';
+import Campo from '@/components/ui/Campo';
+import PainelCadastro from '@/components/ui/PainelCadastro';
+import Tabela from '@/components/ui/Tabela';
 
 const selectStyle = {
   padding: '6px 8px',
@@ -41,6 +14,7 @@ const selectStyle = {
   outline: 'none',
   color: '#000000',
   backgroundColor: '#ffffff',
+  width: '100%',
 };
 
 const requiredMarkStyle = {
@@ -48,6 +22,65 @@ const requiredMarkStyle = {
   fontWeight: 700,
   marginLeft: 4,
 };
+
+function formatarData(data) {
+  if (!data) return '-';
+
+  return new Date(data).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+const colunasCidades = [
+  {
+    id: 'id_cidade',
+    titulo: 'ID',
+    renderizar: (registro) =>
+      registro.id_cidade ?? registro.idcidade,
+  },
+  {
+    id: 'cidade',
+    titulo: 'Cidade',
+    renderizar: (registro) => registro.cidade,
+  },
+  {
+    id: 'ddd',
+    titulo: 'DDD',
+    renderizar: (registro) => registro.ddd,
+  },
+  {
+    id: 'estado',
+    titulo: 'Estado',
+    renderizar: (registro) => registro.estado,
+  },
+  {
+    id: 'uf',
+    titulo: 'UF',
+    renderizar: (registro) => registro.uf,
+  },
+  {
+    id: 'data_inclusao',
+    titulo: 'Data inclusão',
+    renderizar: (registro) =>
+      formatarData(registro.data_inclusao),
+  },
+  {
+    id: 'data_alteracao',
+    titulo: 'Última alteração',
+    renderizar: (registro) =>
+      formatarData(registro.data_alteracao),
+  },
+  {
+    id: 'usuario',
+    titulo: 'Usuário',
+    renderizar: (registro) => registro.usuario || '-',
+  },
+];
 
 export default function CidadesPage() {
   const usuario = 'ADMIN';
@@ -78,7 +111,10 @@ export default function CidadesPage() {
       if (Array.isArray(data)) {
         setCidades(data);
       } else {
-        console.error('Resposta inesperada de /api/cidades:', data);
+        console.error(
+          'Resposta inesperada de /api/cidades:',
+          data
+        );
         setCidades([]);
       }
     } catch (e) {
@@ -101,7 +137,10 @@ export default function CidadesPage() {
       if (Array.isArray(data)) {
         setEstados(data);
       } else {
-        console.error('Resposta inesperada de /api/estados:', data);
+        console.error(
+          'Resposta inesperada de /api/estados:',
+          data
+        );
         setEstados([]);
       }
     } catch (e) {
@@ -129,14 +168,15 @@ export default function CidadesPage() {
     setCidadeEdicao(reg);
     setCidade(reg.cidade || '');
     setDdd(reg.ddd || '');
-    // aceita tanto id_estado quanto idestado, mas guarda como string
+
     setIdEstado(
       reg.idestado
         ? String(reg.idestado)
         : reg.id_estado
-        ? String(reg.id_estado)
-        : ''
+          ? String(reg.id_estado)
+          : ''
     );
+
     setMensagem('');
   }
 
@@ -153,7 +193,6 @@ export default function CidadesPage() {
     e.preventDefault();
     setMensagem('');
 
-    // validação mínima do front
     if (!cidade.trim() || !ddd.trim() || !idEstado) {
       setMensagem('Informe cidade, estado e DDD.');
       return;
@@ -183,7 +222,8 @@ export default function CidadesPage() {
           return;
         }
       } else if (modo === 'editar' && cidadeEdicao) {
-        const id = cidadeEdicao.idcidade ?? cidadeEdicao.id_cidade;
+        const id =
+          cidadeEdicao.idcidade ?? cidadeEdicao.id_cidade;
 
         const resp = await fetch(`/api/cidades/${id}`, {
           method: 'PUT',
@@ -208,7 +248,11 @@ export default function CidadesPage() {
   }
 
   async function excluirCidade(reg) {
-    if (!confirm(`Confirma excluir a cidade "${reg.cidade}"?`)) return;
+    if (
+      !confirm(`Confirma excluir a cidade "${reg.cidade}"?`)
+    ) {
+      return;
+    }
 
     try {
       const id = reg.idcidade ?? reg.id_cidade;
@@ -231,436 +275,291 @@ export default function CidadesPage() {
     }
   }
 
-  const cidadesFiltradas = cidades.filter((c) => {
+  const cidadesFiltradas = cidades.filter((registro) => {
     if (!filtro.trim()) return true;
+
     const texto = filtro.trim().toLowerCase();
 
     return (
-      (c.cidade || '').toLowerCase().includes(texto) ||
-      (c.ddd || '').toLowerCase().includes(texto) ||
-      (c.estado || '').toLowerCase().includes(texto) ||
-      (c.uf || '').toLowerCase().includes(texto) ||
-      (c.usuario || '').toLowerCase().includes(texto)
+      (registro.cidade || '').toLowerCase().includes(texto) ||
+      (registro.ddd || '').toLowerCase().includes(texto) ||
+      (registro.estado || '').toLowerCase().includes(texto) ||
+      (registro.uf || '').toLowerCase().includes(texto) ||
+      (registro.usuario || '').toLowerCase().includes(texto)
     );
   });
 
-  return (
-    <div
-      style={{
-        fontFamily: 'Arial, sans-serif',
-        backgroundColor: '#e5e7eb',
-        minHeight: '100vh',
-        margin: 0,
-        padding: 24,
-      }}
-    >
-      <h1
-        style={{
-          textAlign: 'center',
-          marginBottom: 28,
-          color: '#111827',
+  const acoesCabecalho = (
+    <>
+      <Botao
+        variante={
+          modo === 'consulta' ? 'primario' : 'secundario'
+        }
+        onClick={() => {
+          setModo('consulta');
+          setMensagem('');
         }}
       >
-        Cadastros - Sistema da Loja
-      </h1>
+        Consulta
+      </Botao>
 
-      <div
-        style={{
-          background: '#ffffff',
-          maxWidth: 1650,
-          margin: '0 auto 32px auto',
-          padding: '24px 28px',
-          borderRadius: 8,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.10)',
-        }}
-      >
-        <div
+      <Botao onClick={abrirNovo}>
+        Cadastrar cidade
+      </Botao>
+    </>
+  );
+
+  return (
+    <PainelCadastro
+      titulo="Cidades"
+      acoes={acoesCabecalho}
+    >
+      {(modo === 'novo' || modo === 'editar') && (
+        <form
+          onSubmit={handleSubmit}
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 18,
-            gap: 16,
+            marginBottom: 24,
+            padding: 16,
+            border: '1px solid #d1d5db',
+            borderRadius: 6,
+            backgroundColor: '#f9fafb',
           }}
         >
-          <h2
+          <h3
             style={{
-              margin: 0,
-              fontSize: 22,
+              marginTop: 0,
+              marginBottom: 12,
+              fontSize: 18,
               color: '#111827',
             }}
           >
-            Cidades
-          </h2>
+            {modo === 'novo'
+              ? 'Nova cidade'
+              : 'Editar cidade'}
+          </h3>
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('consulta');
-                setMensagem('');
-              }}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border:
-                  modo === 'consulta'
-                    ? '1px solid #2563eb'
-                    : '1px solid #d1d5db',
-                cursor: 'pointer',
-                backgroundColor: '#ffffff',
-                color: modo === 'consulta' ? '#2563eb' : '#111827',
-              }}
-            >
-              Consulta
-            </button>
-
-            <button
-              type="button"
-              onClick={abrirNovo}
-              style={{
-                padding: '8px 16px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: 'none',
-                cursor: 'pointer',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
-              }}
-            >
-              Cadastrar cidade
-            </button>
-          </div>
-        </div>
-
-        {(modo === 'novo' || modo === 'editar') && (
-          <form
-            onSubmit={handleSubmit}
+          <p
             style={{
-              marginBottom: 24,
-              padding: 16,
-              border: '1px solid #d1d5db',
-              borderRadius: 6,
-              backgroundColor: '#f9fafb',
+              marginTop: 0,
+              marginBottom: 16,
+              fontSize: 13,
+              color: '#6b7280',
             }}
           >
-            <h3
+            Campos marcados com
+            <span
+              aria-hidden="true"
+              style={requiredMarkStyle}
+            >
+              *
+            </span>
+            {' '}são obrigatórios.
+          </p>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '14px 18px',
+            }}
+          >
+            <div
               style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                color: '#111827',
+                flex: '2 1 260px',
+                minWidth: 0,
               }}
             >
-              {modo === 'novo' ? 'Nova cidade' : 'Editar cidade'}
-            </h3>
+              <Campo
+                rotulo="Cidade *"
+                id="cidade"
+                name="cidade"
+                maxLength={60}
+                required
+                aria-required="true"
+                maiusculas
+                value={cidade}
+                onChange={(e) =>
+                  setCidade(e.target.value.toUpperCase())
+                }
+              />
+            </div>
 
+            <div
+              style={{
+                flex: '1 1 120px',
+                minWidth: 0,
+              }}
+            >
+              <Campo
+                rotulo="DDD *"
+                id="ddd"
+                name="ddd"
+                maxLength={3}
+                inputMode="numeric"
+                required
+                aria-required="true"
+                value={ddd}
+                onChange={(e) =>
+                  setDdd(e.target.value.replace(/\D/g, '').slice(0, 3))
+                }
+              />
+            </div>
+
+            <div
+              style={{
+                flex: '2 1 260px',
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+              }}
+            >
+              <label
+                htmlFor="idestado"
+                style={{
+                  fontSize: 13,
+                  color: '#111111',
+                  fontWeight: 500,
+                }}
+              >
+                Estado
+                <span
+                  aria-hidden="true"
+                  style={requiredMarkStyle}
+                >
+                  *
+                </span>
+              </label>
+
+              <select
+                id="idestado"
+                name="idestado"
+                required
+                aria-required="true"
+                value={idEstado}
+                onChange={(e) =>
+                  setIdEstado(e.target.value)
+                }
+                style={selectStyle}
+              >
+                <option value="">
+                  Selecione
+                </option>
+
+                {estados.map((registro) => (
+                  <option
+                    key={registro.id_estado ?? registro.idestado}
+                    value={registro.id_estado ?? registro.idestado}
+                  >
+                    {registro.estado} - {registro.uf}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 8,
+              marginTop: 16,
+            }}
+          >
+            <Botao
+              variante="secundario"
+              onClick={fecharForm}
+            >
+              Cancelar
+            </Botao>
+
+            <Botao type="submit">
+              Salvar
+            </Botao>
+          </div>
+
+          {mensagem && (
             <p
               style={{
-                marginTop: 0,
-                marginBottom: 16,
-                fontSize: 13,
-                color: '#6b7280',
+                marginTop: 12,
+                fontSize: 14,
+                color: '#dc2626',
               }}
             >
-              Campos marcados com
-              <span aria-hidden="true" style={requiredMarkStyle}>
-                *
-              </span>
-              são obrigatórios.
+              {mensagem}
             </p>
+          )}
+        </form>
+      )}
 
+      {modo === 'consulta' && (
+        <>
+          <div
+            style={{
+              marginBottom: 16,
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+            }}
+          >
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: '2fr 1fr 2fr',
-                gap: '14px 18px',
+                width: 420,
+                maxWidth: '100%',
+                minWidth: 0,
               }}
             >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label
-                  htmlFor="cidade"
-                  style={{ fontSize: 13, color: '#111111', fontWeight: 500 }}
-                >
-                  Cidade
-                  <span aria-hidden="true" style={requiredMarkStyle}>
-                    *
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  id="cidade"
-                  name="cidade"
-                  maxLength={60}
-                  required
-                  aria-required="true"
-                  value={cidade}
-                  onChange={(e) => setCidade(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label
-                  htmlFor="ddd"
-                  style={{ fontSize: 13, color: '#111111', fontWeight: 500 }}
-                >
-                  DDD
-                  <span aria-hidden="true" style={requiredMarkStyle}>
-                    *
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  id="ddd"
-                  name="ddd"
-                  maxLength={5}
-                  required
-                  aria-required="true"
-                  value={ddd}
-                  onChange={(e) => setDdd(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label
-                  htmlFor="idestado"
-                  style={{ fontSize: 13, color: '#111111', fontWeight: 500 }}
-                >
-                  Estado
-                  <span aria-hidden="true" style={requiredMarkStyle}>
-                    *
-                  </span>
-                </label>
-                <select
-                  id="idestado"
-                  name="idestado"
-                  required
-                  aria-required="true"
-                  value={idEstado}
-                  onChange={(e) => setIdEstado(e.target.value)}
-                  style={selectStyle}
-                >
-                  <option value="">Selecione</option>
-                  {estados.map((e) => (
-                    <option
-                      key={e.id_estado ?? e.idestado}
-                      value={e.id_estado ?? e.idestado}
-                    >
-                      {e.estado} - {e.uf}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: 8,
-                marginTop: 16,
-              }}
-            >
-              <button
-                type="button"
-                onClick={fecharForm}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Cancelar
-              </button>
-
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                }}
-              >
-                Salvar
-              </button>
-            </div>
-
-            {mensagem && (
-              <p style={{ marginTop: 12, fontSize: 14, color: '#dc2626' }}>
-                {mensagem}
-              </p>
-            )}
-          </form>
-        )}
-
-        {modo === 'consulta' && (
-          <>
-            <div
-              style={{
-                marginBottom: 16,
-                display: 'flex',
-                gap: 8,
-                alignItems: 'center',
-              }}
-            >
-              <input
-                type="text"
-                value={filtro}
-                onChange={(e) => setFiltro(e.target.value)}
+              <Campo
+                id="filtro-cidades"
+                aria-label="Pesquisar cidades"
                 placeholder="Filtrar por cidade, DDD, estado, UF ou usuário"
-                style={{
-                  ...inputStyle,
-                  minWidth: 420,
-                  textTransform: 'none',
-                }}
+                value={filtro}
+                onChange={(e) =>
+                  setFiltro(e.target.value)
+                }
               />
-
-              <button
-                type="button"
-                onClick={() => setFiltro('')}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Limpar
-              </button>
             </div>
 
-            <h3
-              style={{
-                marginTop: 0,
-                marginBottom: 12,
-                fontSize: 18,
-                borderBottom: '1px solid #d1d5db',
-                paddingBottom: 6,
-                color: '#111827',
-              }}
+            <Botao
+              variante="secundario"
+              tamanho="pequeno"
+              onClick={() => setFiltro('')}
             >
-              Cidades cadastradas
-            </h3>
+              Limpar
+            </Botao>
+          </div>
 
-            <div style={{ overflowX: 'auto' }}>
-              <table
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: 14,
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th style={thStyle}>ID</th>
-                    <th style={thStyle}>Cidade</th>
-                    <th style={thStyle}>DDD</th>
-                    <th style={thStyle}>Estado</th>
-                    <th style={thStyle}>UF</th>
-                    <th style={thStyle}>Data inclusão</th>
-                    <th style={thStyle}>Última alteração</th>
-                    <th style={thStyle}>Usuário</th>
-                    <th style={thStyle}>Ações</th>
-                  </tr>
-                </thead>
+          <Tabela
+            titulo="Cidades cadastradas"
+            colunas={colunasCidades}
+            dados={cidadesFiltradas}
+            chaveLinha={(registro) =>
+              registro.id_cidade ?? registro.idcidade
+            }
+            mensagemVazia="Nenhuma cidade encontrada."
+            renderizarAcoes={(registro) => (
+              <>
+                <Botao
+                  tamanho="pequeno"
+                  onClick={() => abrirEdicao(registro)}
+                >
+                  Editar
+                </Botao>
 
-                <tbody>
-                  {cidadesFiltradas.length === 0 && (
-                    <tr>
-                      <td colSpan={9} style={tdEmptyStyle}>
-                        Nenhuma cidade encontrada.
-                      </td>
-                    </tr>
-                  )}
-
-                  {cidadesFiltradas.map((c) => (
-                    <tr key={c.id_cidade ?? c.idcidade}>
-                      <td style={tdStyle}>{c.id_cidade ?? c.idcidade}</td>
-                      <td style={tdStyle}>{c.cidade}</td>
-                      <td style={tdStyle}>{c.ddd}</td>
-                      <td style={tdStyle}>{c.estado}</td>
-                      <td style={tdStyle}>{c.uf}</td>
-                      <td style={tdStyle}>
-                        {c.data_inclusao
-                          ? new Date(c.data_inclusao).toLocaleString('pt-BR', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })
-                          : '-'}
-                      </td>
-                      <td style={tdStyle}>
-                        {c.data_alteracao
-                          ? new Date(c.data_alteracao).toLocaleString('pt-BR', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                            })
-                          : '-'}
-                      </td>
-                      <td style={tdStyle}>{c.usuario || '-'}</td>
-                      <td style={tdStyle}>
-                        <button
-                          type="button"
-                          onClick={() => abrirEdicao(c)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            marginRight: 4,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#3b82f6',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Editar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => excluirCidade(c)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#ef4444',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+                <Botao
+                  variante="perigo"
+                  tamanho="pequeno"
+                  onClick={() => excluirCidade(registro)}
+                >
+                  Excluir
+                </Botao>
+              </>
+            )}
+          />
+        </>
+      )}
+    </PainelCadastro>
   );
 }

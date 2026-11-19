@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function PUT(request, context) {
   let conn;
@@ -21,6 +22,21 @@ export async function PUT(request, context) {
     if (!cidade || !idestado || !ddd) {
       return NextResponse.json(
         { message: 'Informe cidade, estado e DDD.' },
+        { status: 400 }
+      );
+    }
+
+    // DDD: só números, até 3 dígitos (tamanho da coluna)
+    if (!/^\d{2,3}$/.test(String(ddd).trim())) {
+      return NextResponse.json(
+        { message: 'O DDD deve ter 2 ou 3 números.' },
+        { status: 400 }
+      );
+    }
+
+    if (String(cidade).trim().length > 60) {
+      return NextResponse.json(
+        { message: 'O nome da cidade vai até 60 caracteres.' },
         { status: 400 }
       );
     }
@@ -68,13 +84,7 @@ export async function PUT(request, context) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar cidade.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar cidade.');
   } finally {
     if (conn) await conn.end();
   }
@@ -122,13 +132,7 @@ export async function DELETE(request, context) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao excluir cidade.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao excluir cidade.');
   } finally {
     if (conn) await conn.end();
   }

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,13 +39,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar cargos:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar cargos.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar cargos.');
   } finally {
     try {
       if (conn) await conn.end();
@@ -97,13 +92,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('Erro ao cadastrar cargo:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar cargo.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar cargo.');
   } finally {
     try {
       if (conn) await conn.end();

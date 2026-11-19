@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
+import {
+  cpfValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
+} from '@/lib/validacoes';
 
 export async function GET(request) {
   let connection;
@@ -119,6 +123,30 @@ export async function POST(request) {
       );
     }
 
+    // Confere os dígitos verificadores (somente números)
+    if (!cpfValido(String(cpf).trim())) {
+      return NextResponse.json(
+        { message: 'Informe um CPF válido (somente os 11 números).' },
+        { status: 400 }
+      );
+    }
+
+    const dataAdmissao = data_contratado ? String(data_contratado).slice(0, 10) : '';
+    const dataDemissao = data_demitido ? String(data_demitido).slice(0, 10) : '';
+    const erroDados = primeiroErro(
+      erroNaoNegativo(salario, 'O salário'),
+      erroData(data_nascimento, 'A data de nascimento'),
+      erroData(dataAdmissao, 'A data de admissão', { permitirFutura: true }),
+      erroData(dataDemissao, 'A data de demissão', { permitirFutura: true }),
+      dataAdmissao && dataDemissao && dataDemissao < dataAdmissao
+        ? 'A data de demissão não pode ser anterior à data de admissão.'
+        : '',
+      erroCep(cep)
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
+    }
+
     if (!email || !String(email).trim()) {
       return NextResponse.json(
         { message: 'E-mail é obrigatório.' },
@@ -235,10 +263,7 @@ export async function POST(request) {
       );
     }
 
-    return NextResponse.json(
-      { message: 'Erro ao salvar funcionário.' },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao salvar funcionário.');
   } finally {
     if (connection) {
       await connection.end();
@@ -295,6 +320,30 @@ export async function PUT(request) {
         { message: 'CPF é obrigatório.' },
         { status: 400 }
       );
+    }
+
+    // Confere os dígitos verificadores (somente números)
+    if (!cpfValido(String(cpf).trim())) {
+      return NextResponse.json(
+        { message: 'Informe um CPF válido (somente os 11 números).' },
+        { status: 400 }
+      );
+    }
+
+    const dataAdmissao = data_contratado ? String(data_contratado).slice(0, 10) : '';
+    const dataDemissao = data_demitido ? String(data_demitido).slice(0, 10) : '';
+    const erroDados = primeiroErro(
+      erroNaoNegativo(salario, 'O salário'),
+      erroData(data_nascimento, 'A data de nascimento'),
+      erroData(dataAdmissao, 'A data de admissão', { permitirFutura: true }),
+      erroData(dataDemissao, 'A data de demissão', { permitirFutura: true }),
+      dataAdmissao && dataDemissao && dataDemissao < dataAdmissao
+        ? 'A data de demissão não pode ser anterior à data de admissão.'
+        : '',
+      erroCep(cep)
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
     }
 
     if (!email || !String(email).trim()) {
@@ -426,10 +475,7 @@ export async function PUT(request) {
       );
     }
 
-    return NextResponse.json(
-      { message: 'Erro ao atualizar funcionário.' },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar funcionário.');
   } finally {
     if (connection) {
       await connection.end();
@@ -470,10 +516,7 @@ export async function DELETE(request) {
     });
   } catch (error) {
     console.error('Erro ao excluir funcionário:', error);
-    return NextResponse.json(
-      { message: 'Erro ao excluir funcionário.' },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao excluir funcionário.');
   } finally {
     if (connection) {
       await connection.end();

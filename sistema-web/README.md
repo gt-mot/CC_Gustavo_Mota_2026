@@ -34,3 +34,36 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## Componentes de interface
+
+### Botao
+
+Arquivos:
+- components/ui/Botao.tsx
+- components/ui/Botao.module.css
+
+Componente reutilizável para ações da interface.
+
+Variações:
+- primario
+- secundario
+- perigo
+- sucesso
+
+Tamanhos:
+- pequeno
+- medio
+
+Suporta estado desabilitado, indicação de carregamento
+e propriedades nativas de button.
+
+O tipo padrão é button.
+Em formulários, ações de envio devem usar type="submit".
+
+A migração das telas será incremental.
+Os estilos antigos permanecem enquanto forem utilizados.
+
+A rota /teste-ui é temporária e deve ser removida
+após a validação do componente.

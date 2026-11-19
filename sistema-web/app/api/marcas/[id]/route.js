@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function PUT(request, context) {
   let conn;
@@ -60,13 +61,7 @@ export async function PUT(request, context) {
   } catch (error) {
     console.error('Erro ao atualizar marca:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar marca.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar marca.');
   } finally {
     if (conn) await conn.end();
   }
@@ -104,14 +99,7 @@ export async function DELETE(request, context) {
   } catch (error) {
     console.error('Erro ao excluir marca:', error);
 
-    return NextResponse.json(
-      {
-        message:
-          'Não foi possível excluir a marca. Verifique se há produtos vinculados.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Não foi possível excluir a marca. Verifique se há produtos vinculados.');
   } finally {
     if (conn) await conn.end();
   }

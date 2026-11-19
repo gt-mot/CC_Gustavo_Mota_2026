@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
+import {
+  cpfValido, cnpjValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
+} from '@/lib/validacoes';
 
 export async function GET(request) {
   let conn;
@@ -27,6 +31,7 @@ export async function GET(request) {
         c.cpf,
         c.cnpj,
         c.rg,
+        c.inscricao_estadual,
         c.limiteCredito,
         c.id_condicao,
         c.data_inclusao,
@@ -70,13 +75,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar clientes:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar clientes.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar clientes.');
   } finally {
     if (conn) {
       await conn.end();
@@ -103,7 +102,9 @@ export async function POST(request) {
     const data_nascimento = body?.data_nascimento || null;
     const cpf = body?.cpf?.trim() || null;
     const cnpj = body?.cnpj?.trim() || null;
-    const rg = body?.rg?.trim() || null;
+    const rg = body?.rg?.trim().toUpperCase() || null;
+    const inscricao_estadual =
+  body?.inscricao_estadual?.trim().toUpperCase() || null;
     const limiteCredito =
       body?.limiteCredito !== undefined && body?.limiteCredito !== null
         ? Number(body.limiteCredito)
@@ -130,6 +131,30 @@ export async function POST(request) {
         { message: 'Para pessoa jurídica, informe o CNPJ.' },
         { status: 400 }
       );
+    }
+
+    // Confere os dígitos verificadores (somente números)
+    if (cpf && !cpfValido(cpf)) {
+      return NextResponse.json(
+        { message: 'Informe um CPF válido (somente os 11 números).' },
+        { status: 400 }
+      );
+    }
+
+    if (cnpj && !cnpjValido(cnpj)) {
+      return NextResponse.json(
+        { message: 'Informe um CNPJ válido (somente os 14 caracteres, sem pontuação).' },
+        { status: 400 }
+      );
+    }
+
+    const erroDados = primeiroErro(
+      erroNaoNegativo(limiteCredito, 'O limite de crédito'),
+      erroData(data_nascimento, 'A data de nascimento'),
+      erroCep(cep)
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
     }
 
     conn = await getConnection();
@@ -175,46 +200,48 @@ export async function POST(request) {
     }
 
     const sql = `
-      INSERT INTO clientes (
-        tipo,
-        cliente,
-        logradouro,
-        numero,
-        complemento,
-        bairro,
-        cep,
-        id_cidade,
-        email,
-        telefone,
-        data_nascimento,
-        cpf,
-        cnpj,
-        rg,
-        limiteCredito,
-        id_condicao,
-        usuario
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
+  INSERT INTO clientes (
+    tipo,
+    cliente,
+    logradouro,
+    numero,
+    complemento,
+    bairro,
+    cep,
+    id_cidade,
+    email,
+    telefone,
+    data_nascimento,
+    cpf,
+    cnpj,
+    rg,
+    inscricao_estadual,
+    limiteCredito,
+    id_condicao,
+    usuario
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`;
 
-    const params = [
-      tipo,
-      cliente,
-      logradouro,
-      numero,
-      complemento,
-      bairro,
-      cep,
-      id_cidade,
-      email,
-      telefone,
-      data_nascimento,
-      cpf,
-      cnpj,
-      rg,
-      limiteCredito,
-      id_condicao,
-      usuario,
-    ];
+const params = [
+  tipo,
+  cliente,
+  logradouro,
+  numero,
+  complemento,
+  bairro,
+  cep,
+  id_cidade,
+  email,
+  telefone,
+  data_nascimento,
+  cpf,
+  cnpj,
+  rg,
+  inscricao_estadual,
+  limiteCredito,
+  id_condicao,
+  usuario,
+];
 
     await conn.execute(sql, params);
 
@@ -225,13 +252,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('Erro ao cadastrar cliente:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar cliente.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar cliente.');
   } finally {
     if (conn) {
       await conn.end();

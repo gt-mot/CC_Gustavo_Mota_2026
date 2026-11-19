@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { erroNaoNegativo, primeiroErro } from '@/lib/validacoes';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET(request) {
   let conn;
@@ -56,13 +58,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar produtos:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar produtos.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar produtos.');
   } finally {
     if (conn) await conn.end();
   }
@@ -104,6 +100,19 @@ export async function POST(request) {
       );
     }
 
+    // Valores não podem ser negativos e o peso líquido não passa do bruto
+    const erroDados = primeiroErro(
+      erroNaoNegativo(peso_bruto, 'O peso bruto', 9999999.999),
+      erroNaoNegativo(peso_liquido, 'O peso líquido', 9999999.999),
+      peso_liquido > peso_bruto ? 'O peso líquido não pode ser maior que o peso bruto.' : '',
+      erroNaoNegativo(preco_venda, 'O preço de venda'),
+      erroNaoNegativo(preco_compra, 'O preço de compra'),
+      erroNaoNegativo(saldo, 'O saldo')
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
+    }
+
     conn = await getConnection();
 
     const [marcaRows] = await conn.execute(
@@ -130,7 +139,7 @@ export async function POST(request) {
       );
     }
 
-    await conn.execute(
+    const [inserido] = await conn.execute(
       `
         INSERT INTO produtos (
           produto,
@@ -160,19 +169,13 @@ export async function POST(request) {
     );
 
     return NextResponse.json(
-      { message: 'Produto cadastrado com sucesso.' },
+      { message: 'Produto cadastrado com sucesso.', id: inserido.insertId },
       { status: 201 }
     );
   } catch (error) {
     console.error('Erro ao cadastrar produto:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar produto.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar produto.');
   } finally {
     if (conn) await conn.end();
   }

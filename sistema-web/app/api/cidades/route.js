@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET() {
   let conn;
@@ -26,13 +27,7 @@ export async function GET() {
     return NextResponse.json(rows, { status: 200 });
   } catch (error) {
     console.error('Erro ao listar cidades:', error);
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar cidades.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar cidades.');
   } finally {
     if (conn) await conn.end();
   }
@@ -51,6 +46,21 @@ export async function POST(request) {
     if (!cidade || !idestado || !ddd) {
       return NextResponse.json(
         { message: 'Informe cidade, estado e DDD.' },
+        { status: 400 }
+      );
+    }
+
+    // DDD: só números, até 3 dígitos (tamanho da coluna)
+    if (!/^\d{2,3}$/.test(String(ddd).trim())) {
+      return NextResponse.json(
+        { message: 'O DDD deve ter 2 ou 3 números.' },
+        { status: 400 }
+      );
+    }
+
+    if (String(cidade).trim().length > 60) {
+      return NextResponse.json(
+        { message: 'O nome da cidade vai até 60 caracteres.' },
         { status: 400 }
       );
     }
@@ -89,13 +99,7 @@ export async function POST(request) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar cidade.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar cidade.');
   } finally {
     if (conn) await conn.end();
   }

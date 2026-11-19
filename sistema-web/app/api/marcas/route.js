@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET(request) {
   let conn;
@@ -36,13 +37,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar marcas:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar marcas.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar marcas.');
   } finally {
     if (conn) await conn.end();
   }
@@ -89,13 +84,7 @@ export async function POST(request) {
   } catch (error) {
     console.error('Erro ao cadastrar marca:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar marca.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar marca.');
   } finally {
     if (conn) await conn.end();
   }

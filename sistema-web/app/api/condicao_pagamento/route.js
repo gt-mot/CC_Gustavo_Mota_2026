@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
+import { validarCondicao, gravarParcelas } from '@/lib/condicao-pagamento';
 
 export async function GET(request) {
   let conn;
@@ -47,52 +49,26 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar condições de pagamento:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar condições de pagamento.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao listar condições de pagamento.');
   } finally {
     if (conn) await conn.end();
   }
 }
 
+// Cadastra a condição e as parcelas na mesma transação
 export async function POST(request) {
   let conn;
+  let transacao = false;
 
   try {
-    const body = await request.json();
-
-    const cond_pagamento = String(body?.cond_pagamento || '').trim().toUpperCase();
-    const num_parcelas = body?.num_parcelas ? Number(body.num_parcelas) : 1;
-    const taxa_juros =
-      body?.taxa_juros !== undefined ? Number(body.taxa_juros) : 0;
-    const multa =
-      body?.multa !== undefined ? Number(body.multa) : 0;
-    const desconto =
-      body?.desconto !== undefined ? Number(body.desconto) : 0;
-    const ativo =
-      body?.ativo === false || body?.ativo === 0
-        ? 0
-        : 1;
-    const usuario = String(body?.usuario || 'ADMIN').trim().toUpperCase();
-
-    if (!cond_pagamento) {
-      return NextResponse.json(
-        { message: 'Informe a descrição da condição de pagamento.' },
-        { status: 400 },
-      );
-    }
+    const dados = validarCondicao(await request.json());
 
     conn = await getConnection();
 
     const [existe] = await conn.execute(
       'SELECT id_condicao FROM condicao_pagamento WHERE cond_pagamento = ? LIMIT 1',
-      [cond_pagamento],
+      [dados.cond_pagamento],
     );
-
     if (existe.length > 0) {
       return NextResponse.json(
         { message: 'Já existe uma condição de pagamento com essa descrição.' },
@@ -100,28 +76,21 @@ export async function POST(request) {
       );
     }
 
+    await conn.beginTransaction();
+    transacao = true;
+
     const [result] = await conn.execute(
-      `
-        INSERT INTO condicao_pagamento (
-          cond_pagamento,
-          num_parcelas,
-          taxa_juros,
-          multa,
-          desconto,
-          ativo,
-          usuario
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      `,
-      [
-        cond_pagamento,
-        num_parcelas,
-        taxa_juros,
-        multa,
-        desconto,
-        ativo,
-        usuario,
-      ],
+      `INSERT INTO condicao_pagamento
+         (cond_pagamento, num_parcelas, taxa_juros, multa, desconto, ativo, usuario)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [dados.cond_pagamento, dados.num_parcelas, dados.taxa_juros, dados.multa,
+        dados.desconto, dados.ativo, dados.usuario],
     );
+
+    await gravarParcelas(conn, result.insertId, dados.parcelas, dados.usuario);
+
+    await conn.commit();
+    transacao = false;
 
     return NextResponse.json(
       {
@@ -131,15 +100,12 @@ export async function POST(request) {
       { status: 201 },
     );
   } catch (error) {
+    if (transacao) await conn.rollback().catch(() => {});
+    if (error.status === 400) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
     console.error('Erro ao cadastrar condição de pagamento:', error);
-
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar condição de pagamento.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar condição de pagamento.');
   } finally {
     if (conn) await conn.end();
   }

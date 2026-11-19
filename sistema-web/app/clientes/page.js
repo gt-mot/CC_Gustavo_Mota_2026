@@ -1,42 +1,31 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { buscarCep, AVISO_CONSULTANDO } from '@/lib/cep';
+import { erroCpfCnpj, hojeISO } from '@/lib/validacoes';
+import Botao from '@/components/ui/Botao';
+import Campo from '@/components/ui/Campo';
+import PainelCadastro from '@/components/ui/PainelCadastro';
+import Tabela from '@/components/ui/Tabela';
+import CondicaoPagamento from '@/components/cadastros/CondicaoPagamento';
 
-const thStyle = {
-  borderBottom: '1px solid #d1d5db',
-  textAlign: 'left',
-  padding: 8,
-  color: '#111827',
-  fontWeight: 600,
-};
-
-const tdStyle = {
-  borderBottom: '1px solid #e5e7eb',
-  padding: 8,
-  color: '#111827',
-};
-
-const tdEmptyStyle = {
-  padding: 8,
-  color: '#6b7280',
-  fontStyle: 'italic',
-};
-
-const inputStyle = {
+const selectStyle = {
   padding: '6px 8px',
   fontSize: 14,
   border: '1px solid #9ca3af',
   borderRadius: 4,
-  outline: 'none',
   color: '#000000',
   backgroundColor: '#ffffff',
   width: '100%',
+  boxSizing: 'border-box',
   textTransform: 'uppercase',
 };
 
-const inputNormalStyle = {
-  ...inputStyle,
-  textTransform: 'none',
+const fieldStyle = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 4,
+  minWidth: 0,
 };
 
 const labelStyle = {
@@ -45,33 +34,181 @@ const labelStyle = {
   fontWeight: 500,
 };
 
-const fieldStyle = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 4,
-};
-
-const modalOverlayStyle = {
-  position: 'fixed',
-  inset: 0,
-  backgroundColor: 'rgba(0,0,0,0.45)',
+const acoesStyle = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'center',
-  zIndex: 2000,
-  padding: 16,
+  flexWrap: 'wrap',
+  gap: 8,
 };
 
-const modalBoxStyle = {
-  width: '100%',
-  maxWidth: 900,
-  backgroundColor: '#ffffff',
-  borderRadius: 10,
-  boxShadow: '0 10px 30px rgba(0,0,0,0.20)',
-  padding: 20,
-  maxHeight: '90vh',
-  overflowY: 'auto',
+const gradeStyle = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+  gap: '14px 18px',
+  alignItems: 'start',
 };
+
+const formularioStyle = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 14,
+};
+
+const mensagemStyle = {
+  margin: '0 0 12px',
+  fontSize: 14,
+  color: '#15803d',
+};
+
+const erroStyle = {
+  ...mensagemStyle,
+  color: '#dc2626',
+};
+
+function Seletor({
+  id, rotulo, value, onChange, dados, obterId, obterTexto,
+  required = false, acao,
+}) {
+  return (
+    <div style={fieldStyle}>
+      <label htmlFor={id} style={labelStyle}>{rotulo}</label>
+      <select
+        id={id}
+        required={required}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        style={selectStyle}
+      >
+        <option value="">SELECIONE...</option>
+        {dados.map((registro, indice) => (
+          <option
+            key={obterId(registro) ?? indice}
+            value={obterId(registro)}
+          >
+            {obterTexto(registro)}
+          </option>
+        ))}
+      </select>
+      {acao && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+          {acao}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AcoesRegistro({ registro, onSelecionar, onEditar, onExcluir }) {
+  return (
+    <>
+      {onSelecionar && (
+        <Botao type="button" variante="sucesso" tamanho="pequeno" onClick={() => onSelecionar(registro)}>
+          Selecionar
+        </Botao>
+      )}
+      <Botao type="button" tamanho="pequeno" onClick={() => onEditar(registro)}>
+        Editar
+      </Botao>
+      <Botao type="button" variante="perigo" tamanho="pequeno" onClick={() => onExcluir(registro)}>
+        Excluir
+      </Botao>
+    </>
+  );
+}
+
+function ModalCadastro({
+  id, titulo, descricao, modo, rotuloNovo, onFechar, onConsulta,
+  onNovo, erro, mensagem, consulta, children, nivel = 2000, largura = 900,
+}) {
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: nivel, padding: 16,
+    }}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`titulo-${id}`}
+        style={{
+          width: '100%', maxWidth: largura, maxHeight: '90vh', overflowY: 'auto',
+          backgroundColor: '#ffffff', color: '#111827', fontFamily: 'Arial, sans-serif',
+          borderRadius: 10, boxShadow: '0 10px 30px rgba(0,0,0,0.20)', padding: 20,
+        }}
+      >
+        <div style={{ ...acoesStyle, justifyContent: 'space-between', marginBottom: 16 }}>
+          <div>
+            <h3 id={`titulo-${id}`} style={{ margin: 0 }}>{titulo}</h3>
+            <p style={{ margin: '6px 0 0', fontSize: 14, color: '#4b5563' }}>{descricao}</p>
+          </div>
+          <Botao type="button" variante="perigo" tamanho="pequeno" onClick={onFechar}>
+            Fechar
+          </Botao>
+        </div>
+        <div style={{ ...acoesStyle, marginBottom: 16 }}>
+          <Botao type="button" variante={modo === 'consulta' ? 'primario' : 'secundario'} onClick={onConsulta}>
+            Consulta
+          </Botao>
+          <Botao type="button" onClick={onNovo}>{rotuloNovo}</Botao>
+        </div>
+        {erro && <p role="alert" style={erroStyle}>{erro}</p>}
+        {mensagem && <p role="status" style={mensagemStyle}>{mensagem}</p>}
+        {modo === 'consulta' ? consulta : children}
+      </div>
+    </div>
+  );
+}
+
+const idCliente = (registro) => registro.id_cliente ?? registro.idcliente;
+const idCidadeRegistro = (registro) => registro.id_cidade ?? registro.idcidade;
+const idEstadoRegistro = (registro) => registro.id_estado ?? registro.idestado;
+const idPaisRegistro = (registro) => registro.id_pais ?? registro.idpais;
+const idCondicaoRegistro = (registro) => registro.id_condicao ?? registro.idcondicao;
+
+const colunasClientes = [
+  { id: 'id', titulo: 'ID', renderizar: idCliente },
+  { id: 'cliente', titulo: 'Nome', renderizar: (c) => c.cliente },
+  { id: 'tipo', titulo: 'Tipo', renderizar: (c) => c.tipo === 'J' ? 'Jurídica' : 'Física' },
+  { id: 'documento', titulo: 'CPF/CNPJ', renderizar: (c) => c.cpf || c.cnpj || '-' },
+  { id: 'cidade', titulo: 'Cidade', renderizar: (c) => c.cidade ? `${c.cidade} - ${c.estado} (${c.uf})` : '-' },
+  { id: 'telefone', titulo: 'Telefone', renderizar: (c) => c.telefone || '-' },
+  { id: 'email', titulo: 'E-mail', renderizar: (c) => c.email || '-' },
+  { id: 'limite', titulo: 'Limite crédito', renderizar: (c) => formatarMoeda(c.limiteCredito) },
+  { id: 'inclusao', titulo: 'Data inclusão', renderizar: (c) => formatarDataSimples(c.data_inclusao ?? c.datainclusao) },
+  { id: 'alteracao', titulo: 'Última alteração', renderizar: (c) => formatarDataSimples(c.data_alteracao ?? c.dataalteracao) },
+  { id: 'usuario', titulo: 'Usuário', renderizar: (c) => c.usuario || '-' },
+];
+
+const colunasCidades = [
+  { id: 'id', titulo: 'ID', renderizar: idCidadeRegistro },
+  { id: 'cidade', titulo: 'Cidade', renderizar: (c) => c.cidade },
+  { id: 'ddd', titulo: 'DDD', renderizar: (c) => c.ddd || '-' },
+  { id: 'estado', titulo: 'Estado', renderizar: (c) => c.estado ? `${c.estado}${c.uf ? ` - ${c.uf}` : ''}` : '-' },
+];
+
+const colunasEstados = [
+  { id: 'id', titulo: 'ID', renderizar: idEstadoRegistro },
+  { id: 'estado', titulo: 'Estado', renderizar: (e) => e.estado },
+  { id: 'uf', titulo: 'UF', renderizar: (e) => e.uf },
+  { id: 'pais', titulo: 'País', renderizar: (e) => e.pais || '-' },
+];
+
+const colunasPaises = [
+  { id: 'id', titulo: 'ID', renderizar: idPaisRegistro },
+  { id: 'pais', titulo: 'País', renderizar: (p) => p.pais },
+  { id: 'sigla', titulo: 'Sigla', renderizar: (p) => p.sigla || '-' },
+  { id: 'ddi', titulo: 'DDI', renderizar: (p) => p.ddi || '-' },
+  { id: 'moeda', titulo: 'Moeda', renderizar: (p) => p.moeda || '-' },
+];
+
+const colunasCondicoes = [
+  { id: 'id', titulo: 'ID', renderizar: idCondicaoRegistro },
+  { id: 'condicao', titulo: 'Condição', renderizar: (c) => c.cond_pagamento ?? c.condpagamento },
+  { id: 'parcelas', titulo: 'Parcelas', renderizar: (c) => c.num_parcelas ?? c.parcelas ?? '0' },
+  { id: 'juros', titulo: 'Juros', renderizar: (c) => c.taxa_juros ?? c.juros ?? '0.00' },
+  { id: 'multa', titulo: 'Multa', renderizar: (c) => c.multa ?? '0.00' },
+  { id: 'desconto', titulo: 'Desconto', renderizar: (c) => c.desconto ?? '0.00' },
+];
 
 function somenteNumeros(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -109,6 +246,9 @@ export default function ClientesPage() {
   const [complemento, setComplemento] = useState('');
   const [bairro, setBairro] = useState('');
   const [cep, setCep] = useState('');
+  const [avisoCep, setAvisoCep] = useState('');
+  const [sugestaoCidade, setSugestaoCidade] = useState(null);
+  const consultaCep = useRef(0);
   const [idCidade, setIdCidade] = useState('');
   const [email, setEmail] = useState('');
   const [telefone, setTelefone] = useState('');
@@ -204,12 +344,15 @@ export default function ClientesPage() {
       const resp = await fetch('/api/cidades');
       const data = await resp.json();
 
-      if (Array.isArray(data)) setCidades(data);
-      else if (data && Array.isArray(data.data)) setCidades(data.data);
-      else setCidades([]);
+      const lista = Array.isArray(data)
+        ? data
+        : data && Array.isArray(data.data) ? data.data : [];
+      setCidades(lista);
+      return lista;
     } catch (e) {
       console.error('Erro ao carregar cidades:', e);
       setCidades([]);
+      return [];
     }
   }
 
@@ -261,9 +404,6 @@ export default function ClientesPage() {
     carregarCondicoes();
   }, []);
 
-  useEffect(() => {
-    setCpfcnpj('');
-  }, [tipo]);
 
   const paisesFiltrados = useMemo(() => {
     const termo = filtroPaisModal.trim().toUpperCase();
@@ -317,6 +457,8 @@ export default function ClientesPage() {
     setComplemento('');
     setBairro('');
     setCep('');
+    setAvisoCep('');
+    setSugestaoCidade(null);
     setIdCidade('');
     setEmail('');
     setTelefone('');
@@ -347,6 +489,8 @@ export default function ClientesPage() {
     setComplemento(reg.complemento || '');
     setBairro(reg.bairro || '');
     setCep(reg.cep || '');
+    setAvisoCep('');
+    setSugestaoCidade(null);
     setIdCidade(
       reg.id_cidade
         ? String(reg.id_cidade)
@@ -356,7 +500,11 @@ export default function ClientesPage() {
     );
     setEmail(reg.email || '');
     setTelefone(reg.telefone || '');
-    setRginsest(reg.rg || '');
+    setRginsest(
+      reg.tipo === 'J'
+        ? reg.inscricao_estadual || ''
+        : reg.rg || ''
+    );
     setDatanascimento(
       reg.data_nascimento
         ? new Date(reg.data_nascimento).toISOString().slice(0, 10)
@@ -415,7 +563,7 @@ export default function ClientesPage() {
     setErro('');
 
     if (!cliente.trim()) {
-      setErro('Cliente / Razão Social é obrigatório.');
+      setErro(tipo === 'F' ? 'Nome do cliente é obrigatório.' : 'Razão social é obrigatória.');
       return;
     }
 
@@ -457,7 +605,14 @@ export default function ClientesPage() {
   telefone: limitarNumeros(telefone, 15),
   cpf: tipo === 'F' ? limitarNumeros(cpfcnpj, 11) : null,
   cnpj: tipo === 'J' ? limitarNumeros(cpfcnpj, 14) : null,
-  rg: rginsest ? rginsest.trim().toUpperCase() : null,
+  rg:
+    tipo === 'F' && rginsest.trim()
+      ? rginsest.trim().toUpperCase()
+      : null,
+  inscricao_estadual:
+    tipo === 'J' && rginsest.trim()
+      ? rginsest.trim().toUpperCase()
+      : null,
   data_nascimento: datanascimento || null,
   id_condicao: idCondicao ? Number(idCondicao) : null,
   limiteCredito: limitecredito || '0',
@@ -488,15 +643,15 @@ export default function ClientesPage() {
         return;
       }
 
-      setMensagem(
+      const mensagemSucesso =
         modo === 'editar'
           ? 'Cliente atualizado com sucesso!'
-          : 'Cliente cadastrado com sucesso!'
-      );
+          : 'Cliente cadastrado com sucesso!';
 
       limparFormulario();
       await carregarClientes(filtro);
       setModo('consulta');
+      setMensagem(mensagemSucesso);
     } catch (error) {
       console.error(error);
       setErro('Erro de conexão com o servidor.');
@@ -508,6 +663,33 @@ export default function ClientesPage() {
     carregarClientes('');
   }
 
+  // Ao completar 8 dígitos, busca o endereço no ViaCEP e preenche os campos
+  async function alterarCep(valor) {
+    const novo = limitarNumeros(valor, 8);
+    setCep(novo);
+    setSugestaoCidade(null);
+
+    if (novo.length !== 8) {
+      consultaCep.current++;
+      setAvisoCep('');
+      return;
+    }
+
+    const versao = ++consultaCep.current;
+    setAvisoCep(AVISO_CONSULTANDO);
+
+    const r = await buscarCep(novo, cidades, estados, { logradouro: 40, bairro: 40 });
+    if (versao !== consultaCep.current) return;
+
+    setAvisoCep(r.aviso);
+    if (!r.encontrado) return;
+
+    if (r.logradouro) setLogradouro(r.logradouro);
+    if (r.bairro) setBairro(r.bairro);
+    setIdCidade(r.idCidade);
+    setSugestaoCidade(r.sugestaoCidade);
+  }
+
   function abrirModalCidade() {
     setModoModalCidade('consulta');
     setFiltroCidadeModal('');
@@ -517,6 +699,13 @@ export default function ClientesPage() {
     setIdEstadoNovaCidade('');
     setMensagemModalCidade('');
     setErroModalCidade('');
+    // Cidade do CEP não cadastrada: já abre o cadastro preenchido
+    if (sugestaoCidade) {
+      setModoModalCidade('cadastro');
+      setCidadeNova(sugestaoCidade.cidade);
+      setDddNovaCidade(sugestaoCidade.ddd);
+      setIdEstadoNovaCidade(sugestaoCidade.id_estado);
+    }
     setModalCidadeAberto(true);
   }
 
@@ -937,7 +1126,23 @@ export default function ClientesPage() {
         return;
       }
 
-      await carregarCidades();
+      const listaCidades = await carregarCidades();
+
+      // Cidade que veio do CEP: seleciona no formulário e fecha a consulta
+      if (sugestaoCidade && !cidadeEdicao) {
+        const nova = listaCidades.find(
+          (c) =>
+            String(c.cidade).toUpperCase() === String(sugestaoCidade.cidade).toUpperCase() &&
+            String(c.id_estado) === String(sugestaoCidade.id_estado)
+        );
+        if (nova) {
+          setIdCidade(String(nova.id_cidade));
+          setSugestaoCidade(null);
+          setAvisoCep('Cidade cadastrada e selecionada. Confira o endereço e informe número e complemento.');
+          fecharModalCidade();
+          return;
+        }
+      }
 
       setMensagemModalCidade(
         cidadeEdicao ? 'Cidade atualizada com sucesso.' : 'Cidade cadastrada com sucesso.'
@@ -1014,1592 +1219,282 @@ export default function ClientesPage() {
   }
 }
 
+  const acoesCabecalho = (
+    <>
+      <Botao type="button" variante={modo === 'consulta' ? 'primario' : 'secundario'} onClick={() => {
+        setModo('consulta');
+        setMensagem('');
+        setErro('');
+      }}>Consulta</Botao>
+      <Botao type="button" onClick={abrirNovo}>Cadastrar cliente</Botao>
+    </>
+  );
+
   return (
-    <div
-      style={{
-        fontFamily: 'Arial, sans-serif',
-        backgroundColor: '#f3f4f6',
-        minHeight: '100vh',
-        margin: 0,
-        padding: 24,
-      }}
-    >
-      <div
-        style={{
-          backgroundColor: '#ffffff',
-          maxWidth: 1500,
-          margin: '0 auto',
-          padding: '24px 28px',
-          borderRadius: 8,
-          boxShadow: '0 4px 16px rgba(0,0,0,0.05)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: 16,
-            gap: 16,
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: 22, color: '#111827' }}>Clientes</h2>
-            {modo === 'consulta' && (
-              <p style={{ marginTop: 8, marginBottom: 0, fontSize: 14, color: '#111827' }}>
-                Clientes cadastrados
-              </p>
-            )}
-            {(modo === 'cadastro' || modo === 'editar') && (
-              <p style={{ marginTop: 8, marginBottom: 0, fontSize: 14, color: '#111827' }}>
-                {modo === 'editar' ? 'Editar cliente' : 'Cadastrar novo cliente'}
-              </p>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('consulta');
-                setMensagem('');
-                setErro('');
-              }}
-              style={{
-                padding: '6px 12px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: modo === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                backgroundColor: '#ffffff',
-                color: modo === 'consulta' ? '#2563eb' : '#111827',
-                cursor: 'pointer',
-              }}
-            >
-              Consulta
-            </button>
-
-            <button
-              type="button"
-              onClick={abrirNovo}
-              style={{
-                padding: '6px 12px',
-                fontSize: 14,
-                borderRadius: 4,
-                border: '1px solid #2563eb',
-                backgroundColor: '#2563eb',
-                color: '#ffffff',
-                cursor: 'pointer',
-              }}
-            >
-              Cadastrar cliente
-            </button>
-          </div>
-        </div>
-
-        <hr style={{ border: 0, borderTop: '1px solid #e5e7eb', margin: '8px 0 16px 0' }} />
+    <>
+      <PainelCadastro titulo="Clientes" acoes={acoesCabecalho}>
+        {modo === 'consulta' && mensagem && <p role="status" style={mensagemStyle}>{mensagem}</p>}
+        {modo === 'consulta' && erro && <p role="alert" style={erroStyle}>{erro}</p>}
 
         {(modo === 'cadastro' || modo === 'editar') && (
-          <form
-            onSubmit={handleSubmit}
-            style={{
-              marginTop: 8,
-              padding: 16,
-              borderRadius: 8,
-              backgroundColor: '#f9fafb',
-              border: '1px solid #e5e7eb',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 12,
-            }}
-          >
-            {erro && <div style={{ color: 'red', fontSize: 14 }}>{erro}</div>}
-            {mensagem && <div style={{ color: 'green', fontSize: 14 }}>{mensagem}</div>}
+          <form onSubmit={handleSubmit} style={{
+            ...formularioStyle, padding: 16, borderRadius: 8,
+            backgroundColor: '#f9fafb', border: '1px solid #e5e7eb', marginBottom: 24,
+          }}>
+            <h3 style={{ margin: 0, fontSize: 18, color: '#111827' }}>
+              {modo === 'editar' ? 'Editar cliente' : 'Cadastrar novo cliente'}
+            </h3>
+            {erro && <p role="alert" style={erroStyle}>{erro}</p>}
+            {mensagem && <p role="status" style={mensagemStyle}>{mensagem}</p>}
+            <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>Campos marcados com * são obrigatórios.</p>
 
-            <p style={{ marginTop: 0, marginBottom: 4, fontSize: 13, color: '#6b7280' }}>
-              Campos marcados com * são obrigatórios.
-            </p>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '180px minmax(420px, 1fr)',
-                gap: '14px 18px',
-                alignItems: 'end',
-              }}
-            >
-              <div style={fieldStyle}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px 18px', alignItems: 'flex-end' }}>
+              <div style={{ ...fieldStyle, flex: '0 1 180px' }}>
                 <label htmlFor="tipo" style={labelStyle}>Tipo</label>
-                <select
-                  id="tipo"
-                  value={tipo}
-                  onChange={(e) => setTipo(e.target.value)}
-                  style={inputStyle}
-                >
+                <select id="tipo" value={tipo} onChange={(e) => {
+                  setTipo(e.target.value);
+                  setCpfcnpj('');
+                  setRginsest('');
+                }} style={selectStyle}>
                   <option value="F">PESSOA FÍSICA</option>
                   <option value="J">PESSOA JURÍDICA</option>
                 </select>
               </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="cliente" style={labelStyle}>Cliente / Razão Social *</label>
-                <input
-                  type="text"
-                  id="cliente"
-                  maxLength={50}
-                  required
-                  value={cliente}
-                  onChange={(e) => setCliente(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
+              <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                <Campo rotulo={tipo === 'F' ? 'Nome do Cliente *' : 'Razão Social *'} id="cliente"
+                  maxLength={50} required maiusculas value={cliente}
+                  onChange={(e) => setCliente(e.target.value.toUpperCase())} />
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(320px, 2.4fr) 110px minmax(220px, 1.5fr) 140px',
-                gap: '14px 18px',
-                alignItems: 'end',
-              }}
-            >
-              <div style={fieldStyle}>
-                <label htmlFor="logradouro" style={labelStyle}>Logradouro</label>
-                <input
-                  type="text"
-                  id="logradouro"
-                  maxLength={40}
-                  value={logradouro}
-                  onChange={(e) => setLogradouro(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="numero" style={labelStyle}>Número</label>
-                <input
-                  type="text"
-                  id="numero"
-                  maxLength={10}
-                  value={numero}
-                  onChange={(e) => setNumero(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="bairro" style={labelStyle}>Bairro</label>
-                <input
-                  type="text"
-                  id="bairro"
-                  maxLength={40}
-                  value={bairro}
-                  onChange={(e) => setBairro(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="cep" style={labelStyle}>CEP</label>
-                <input
-                  type="text"
-                  id="cep"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={cep}
-                  onChange={(e) => setCep(limitarNumeros(e.target.value, 8))}
-                  style={inputStyle}
-                />
-              </div>
+            <div style={gradeStyle}>
+              <Campo rotulo="Logradouro" id="logradouro" maxLength={40} maiusculas
+                value={logradouro} onChange={(e) => setLogradouro(e.target.value.toUpperCase())} />
+              <Campo rotulo="Número" id="numero" maxLength={10} maiusculas
+                value={numero} onChange={(e) => setNumero(e.target.value.toUpperCase())} />
+              <Campo rotulo="Bairro" id="bairro" maxLength={40} maiusculas
+                value={bairro} onChange={(e) => setBairro(e.target.value.toUpperCase())} />
+              <Campo rotulo="CEP" id="cep" inputMode="numeric" minLength={8} maxLength={8}
+                value={cep} onChange={(e) => alterarCep(e.target.value)} />
+              {avisoCep && (
+                <p role="status" style={{ gridColumn: '1 / -1', margin: 0, fontSize: 13, color: '#2563eb' }}>
+                  {avisoCep}
+                </p>
+              )}
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(260px, 0.9fr) minmax(420px, 1.6fr)',
-                gap: '14px 18px',
-                alignItems: 'start',
-              }}
-            >
-              <div style={fieldStyle}>
-                <label htmlFor="complemento" style={labelStyle}>
-                  Complemento <span style={{ color: '#6b7280', fontWeight: 400 }}>(opcional)</span>
-                </label>
-                <input
-                  type="text"
-                  id="complemento"
-                  maxLength={50}
-                  value={complemento}
-                  onChange={(e) => setComplemento(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="idcidade" style={labelStyle}>Cidade *</label>
-                <select
-                  id="idcidade"
-                  required
-                  value={idCidade}
-                  onChange={(e) => setIdCidade(e.target.value)}
-                  style={inputStyle}
-                >
-                  <option value="">SELECIONE...</option>
-                  {cidades.map((c, index) => (
-                    <option key={c.id_cidade ?? c.idcidade ?? index} value={c.id_cidade ?? c.idcidade}>
-                      {c.cidade} - {c.estado}
-                    </option>
-                  ))}
-                </select>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 6 }}>
-                  <button
-                    type="button"
-                    onClick={abrirModalCidade}
-                    style={{
-                      padding: '6px 10px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    Consultar / cadastrar cidade
-                  </button>
-                </div>
-              </div>
+            <div style={gradeStyle}>
+              <Campo rotulo="Complemento (opcional)" id="complemento" maxLength={50} maiusculas
+                value={complemento} onChange={(e) => setComplemento(e.target.value.toUpperCase())} />
+              <Seletor id="idcidade" rotulo="Cidade *" required value={idCidade} onChange={setIdCidade}
+                dados={cidades} obterId={idCidadeRegistro} obterTexto={(c) => `${c.cidade} - ${c.estado}`}
+                acao={<Botao type="button" tamanho="pequeno" onClick={abrirModalCidade}>Consultar / cadastrar cidade</Botao>} />
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '170px minmax(280px, 1.2fr) 180px 190px 170px',
-                gap: '14px 18px',
-                alignItems: 'end',
-              }}
-            >
-              <div style={fieldStyle}>
-                <label htmlFor="telefone" style={labelStyle}>Telefone *</label>
-                <input
-                  type="text"
-                  id="telefone"
-                  inputMode="numeric"
-                  maxLength={15}
-                  required
-                  value={telefone}
-                  onChange={(e) => setTelefone(limitarNumeros(e.target.value, 15))}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="email" style={labelStyle}>E-mail</label>
-                <input
-                  type="email"
-                  id="email"
-                  maxLength={50}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={inputNormalStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="cpfcnpj" style={labelStyle}>
-                  {tipo === 'F' ? 'CPF *' : 'CNPJ *'}
-                </label>
-                <input
-                  type="text"
-                  id="cpfcnpj"
-                  inputMode="numeric"
-                  maxLength={tipo === 'F' ? 11 : 14}
-                  required
-                  value={cpfcnpj}
-                  onChange={(e) =>
-                    setCpfcnpj(limitarNumeros(e.target.value, tipo === 'F' ? 11 : 14))
-                  }
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="rginsest" style={labelStyle}>
-                  RG / Insc. Estadual <span style={{ color: '#6b7280', fontWeight: 400 }}>(opcional)</span>
-                </label>
-                <input
-                  type="text"
-                  id="rginsest"
-                  maxLength={15}
-                  value={rginsest}
-                  onChange={(e) => setRginsest(e.target.value.toUpperCase())}
-                  style={inputStyle}
-                />
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="datanascimento" style={labelStyle}>
-                  Data de nascimento <span style={{ color: '#6b7280', fontWeight: 400 }}>(opcional)</span>
-                </label>
-                <input
-                  type="date"
-                  id="datanascimento"
-                  value={datanascimento}
-                  onChange={(e) => setDatanascimento(e.target.value)}
-                  style={inputNormalStyle}
-                />
-              </div>
+            <div style={gradeStyle}>
+              <Campo rotulo="Telefone *" id="telefone" inputMode="numeric" maxLength={15} required
+                value={telefone} onChange={(e) => setTelefone(limitarNumeros(e.target.value, 15))} />
+              <Campo rotulo="E-mail" id="email" type="email" maxLength={50}
+                value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Campo rotulo={tipo === 'F' ? 'CPF *' : 'CNPJ *'} id="cpfcnpj" inputMode="numeric"
+                maxLength={tipo === 'F' ? 11 : 14} required value={cpfcnpj}
+                erro={erroCpfCnpj(cpfcnpj, tipo)}
+                onChange={(e) => setCpfcnpj(limitarNumeros(e.target.value, tipo === 'F' ? 11 : 14))} />
+              <Campo rotulo={tipo === 'F' ? 'RG (opcional)' : 'Inscrição Estadual (opcional)'} id="rginsest"
+                maxLength={tipo === 'F' ? 20 : 30} maiusculas value={rginsest}
+                onChange={(e) => setRginsest(e.target.value.toUpperCase())} />
+              <Campo rotulo="Data de nascimento (opcional)" id="datanascimento" type="date" min="1900-01-01" max={hojeISO()}
+                value={datanascimento} onChange={(e) => setDatanascimento(e.target.value)} />
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '320px 240px',
-                gap: '14px 18px',
-                alignItems: 'start',
-              }}
-            >
-              <div style={fieldStyle}>
-                <label htmlFor="idcondicao" style={labelStyle}>
-                  Condição de pagamento
-                  <span style={{ color: '#6b7280', fontWeight: 400 }}> (opcional)</span>
-                </label>
-                <select
-                  id="idcondicao"
-                  value={idCondicao}
-                  onChange={(e) => setIdCondicao(e.target.value)}
-                  style={inputStyle}
-                >
-                  <option value="">SELECIONE...</option>
-                  {condicoes.map((c, index) => (
-                    <option key={c.id_condicao ?? c.idcondicao ?? index} value={c.id_condicao ?? c.idcondicao}>
-                      {c.cond_pagamento ?? c.condpagamento}
-                    </option>
-                  ))}
-                </select>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-start', marginTop: 6 }}>
-                  <button
-                    type="button"
-                    onClick={abrirModalCondicao}
-                    style={{
-                      padding: '6px 10px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    Consultar / cadastrar condição
-                  </button>
-                </div>
-              </div>
-
-              <div style={fieldStyle}>
-                <label htmlFor="limitecredito" style={labelStyle}>Limite de crédito</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  id="limitecredito"
-                  value={limitecredito}
-                  onChange={(e) => setLimitecredito(e.target.value)}
-                  style={inputStyle}
-                />
-              </div>
+            <div style={gradeStyle}>
+              <Seletor id="idcondicao" rotulo="Condição de pagamento (opcional)" value={idCondicao}
+                onChange={setIdCondicao} dados={condicoes} obterId={idCondicaoRegistro}
+                obterTexto={(c) => c.cond_pagamento ?? c.condpagamento}
+                acao={<Botao type="button" tamanho="pequeno" onClick={abrirModalCondicao}>Consultar / cadastrar condição</Botao>} />
+              <Campo rotulo="Limite de crédito" id="limitecredito" type="number" step="0.01" min="0" max="99999999.99"
+                value={limitecredito} onChange={(e) => setLimitecredito(e.target.value)} />
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
-              <button
-                type="button"
-                onClick={modo === 'editar' ? cancelarEdicao : limparFormulario}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
+            <div style={{ ...acoesStyle, justifyContent: 'flex-end', marginTop: 12 }}>
+              <Botao type="button" variante="secundario" onClick={modo === 'editar' ? cancelarEdicao : limparFormulario}>
                 {modo === 'editar' ? 'Cancelar' : 'Limpar'}
-              </button>
-
-              <button
-                type="submit"
-                style={{
-                  padding: '8px 16px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                }}
-              >
-                {modo === 'editar' ? 'Atualizar' : 'Salvar'}
-              </button>
+              </Botao>
+              <Botao type="submit">{modo === 'editar' ? 'Atualizar' : 'Salvar'}</Botao>
             </div>
           </form>
         )}
 
         {modo === 'consulta' && (
-          <div style={{ marginTop: 8 }}>
-            <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 16, color: '#111827' }}>
-              Clientes cadastrados
-            </h3>
-
-            <div style={{ marginBottom: 16, display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input
-                type="text"
-                placeholder="Digite nome, e-mail ou CPF/CNPJ..."
-                value={filtro}
-                onChange={(e) => {
-                  const valor = e.target.value;
-                  setFiltro(valor);
-                  carregarClientes(valor);
-                }}
-                style={{
-                  padding: '6px 8px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #9ca3af',
-                  minWidth: 320,
-                  color: '#000000',
-                  backgroundColor: '#ffffff',
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={limparFiltro}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 13,
-                  borderRadius: 4,
-                  border: 'none',
-                  cursor: 'pointer',
-                  backgroundColor: '#6b7280',
-                  color: '#ffffff',
-                }}
-              >
-                Limpar
-              </button>
+          <>
+            <div style={{ ...acoesStyle, marginBottom: 16 }}>
+              <div style={{ width: 420, maxWidth: '100%' }}>
+                <Campo id="filtro-clientes" aria-label="Pesquisar clientes" placeholder="Digite nome, e-mail ou CPF/CNPJ..."
+                  value={filtro} onChange={(e) => {
+                    const valor = e.target.value;
+                    setFiltro(valor);
+                    carregarClientes(valor);
+                  }} />
+              </div>
+              <Botao type="button" variante="secundario" tamanho="pequeno" onClick={limparFiltro}>Limpar</Botao>
             </div>
-
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                <thead>
-                  <tr>
-                    <th style={thStyle}>ID</th>
-                    <th style={thStyle}>Nome</th>
-                    <th style={thStyle}>Tipo</th>
-                    <th style={thStyle}>CPF/CNPJ</th>
-                    <th style={thStyle}>Cidade</th>
-                    <th style={thStyle}>Telefone</th>
-                    <th style={thStyle}>E-mail</th>
-                    <th style={thStyle}>Limite crédito</th>
-                    <th style={thStyle}>Inclusão</th>
-                    <th style={thStyle}>Última alteração</th>
-                    <th style={thStyle}>Usuário</th>
-                    <th style={thStyle}>Ações</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {clientes.length === 0 && (
-                    <tr>
-                      <td colSpan={12} style={tdEmptyStyle}>
-                        Nenhum cliente cadastrado.
-                      </td>
-                    </tr>
-                  )}
-
-                  {clientes.map((c, index) => (
-                    <tr key={c.id_cliente ?? c.idcliente ?? index}>
-                      <td style={tdStyle}>{c.id_cliente ?? c.idcliente}</td>
-                      <td style={tdStyle}>{c.cliente}</td>
-                      <td style={tdStyle}>{c.tipo === 'J' ? 'Jurídica' : 'Física'}</td>
-                      <td style={tdStyle}>{c.cpf || c.cnpj || '-'}</td>
-                      <td style={tdStyle}>{c.cidade ? `${c.cidade} - ${c.estado} (${c.uf})` : '-'}</td>
-                      <td style={tdStyle}>{c.telefone || '-'}</td>
-                      <td style={tdStyle}>{c.email || '-'}</td>
-                      <td style={tdStyle}>{formatarMoeda(c.limiteCredito)}</td>
-                      <td style={tdStyle}>{formatarDataSimples(c.data_inclusao ?? c.datainclusao)}</td>
-                      <td style={tdStyle}>{formatarDataSimples(c.data_alteracao ?? c.dataalteracao)}</td>
-                      <td style={tdStyle}>{c.usuario || '-'}</td>
-                      <td style={tdStyle}>
-                        <button
-                          type="button"
-                          onClick={() => abrirEdicaoCliente(c)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            marginRight: 4,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#3b82f6',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Editar
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => excluirCliente(c)}
-                          style={{
-                            padding: '4px 8px',
-                            fontSize: 12,
-                            borderRadius: 4,
-                            border: 'none',
-                            cursor: 'pointer',
-                            backgroundColor: '#ef4444',
-                            color: '#ffffff',
-                          }}
-                        >
-                          Excluir
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            <Tabela titulo="Clientes cadastrados" colunas={colunasClientes} dados={clientes}
+              chaveLinha={idCliente} mensagemVazia="Nenhum cliente cadastrado."
+              renderizarAcoes={(registro) => <AcoesRegistro registro={registro} onEditar={abrirEdicaoCliente} onExcluir={excluirCliente} />} />
+          </>
         )}
-      </div>
+      </PainelCadastro>
 
       {modalCidadeAberto && (
-        <div style={modalOverlayStyle}>
-          <div style={modalBoxStyle}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div>
-                <h3 style={{ margin: 0, color: '#111827' }}>Cidade</h3>
-                <p style={{ margin: '6px 0 0 0', fontSize: 14, color: '#4b5563' }}>
-                  {modoModalCidade === 'consulta' ? 'Consulta de cidades' : cidadeEdicao ? 'Editar cidade' : 'Cadastrar cidade'}
-                </p>
+        <ModalCadastro id="modal-cidade" titulo="Cidade" modo={modoModalCidade}
+          descricao={modoModalCidade === 'consulta' ? 'Consulta de cidades' : cidadeEdicao ? 'Editar cidade' : 'Cadastrar cidade'}
+          rotuloNovo="Cadastrar cidade" onFechar={fecharModalCidade}
+          onConsulta={() => {
+            setModoModalCidade('consulta'); setCidadeEdicao(null);
+            setMensagemModalCidade(''); setErroModalCidade('');
+          }}
+          onNovo={() => {
+            setModoModalCidade('cadastro'); setCidadeEdicao(null); setCidadeNova('');
+            setDddNovaCidade(''); setIdEstadoNovaCidade(''); setMensagemModalCidade(''); setErroModalCidade('');
+          }}
+          erro={erroModalCidade} mensagem={mensagemModalCidade}
+          consulta={
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <Campo id="filtro-cidade-modal" aria-label="Pesquisar cidades" placeholder="Filtrar cidade..."
+                  value={filtroCidadeModal} onChange={(e) => setFiltroCidadeModal(e.target.value)} />
               </div>
-
-              <button
-                type="button"
-                onClick={fecharModalCidade}
-                style={{
-                  backgroundColor: '#ef4444',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 4,
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                }}
-              >
-                Fechar
-              </button>
+              <Tabela titulo="Cidades" colunas={colunasCidades} dados={cidadesFiltradas}
+                chaveLinha={idCidadeRegistro} mensagemVazia="Nenhuma cidade encontrada."
+                renderizarAcoes={(registro) => <AcoesRegistro registro={registro} onSelecionar={selecionarCidade} onEditar={editarCidade} onExcluir={excluirCidade} />} />
+            </>
+          }
+        >
+          <form onSubmit={salvarCidade} style={formularioStyle}>
+            <div style={gradeStyle}>
+              <Campo rotulo="Cidade *" id="cidade-nova" maxLength={60} maiusculas
+                value={cidadeNova} onChange={(e) => setCidadeNova(e.target.value.toUpperCase())} />
+              <Campo rotulo="DDD *" id="ddd-cidade-nova" maxLength={3} inputMode="numeric"
+                value={dddNovaCidade} onChange={(e) => setDddNovaCidade(e.target.value.replace(/\D/g, '').slice(0, 3))} />
             </div>
-
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalCidade('consulta');
-                  setCidadeEdicao(null);
-                  setMensagemModalCidade('');
-                  setErroModalCidade('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: modoModalCidade === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                  backgroundColor: '#ffffff',
-                  color: modoModalCidade === 'consulta' ? '#2563eb' : '#111827',
-                  cursor: 'pointer',
-                }}
-              >
-                Consulta
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalCidade('cadastro');
-                  setCidadeEdicao(null);
-                  setCidadeNova('');
-                  setDddNovaCidade('');
-                  setIdEstadoNovaCidade('');
-                  setMensagemModalCidade('');
-                  setErroModalCidade('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #2563eb',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                Cadastrar cidade
-              </button>
+            <Seletor id="estado-cidade-nova" rotulo="Estado *" value={idEstadoNovaCidade}
+              onChange={setIdEstadoNovaCidade} dados={estados} obterId={idEstadoRegistro}
+              obterTexto={(e) => `${e.estado} - ${e.uf}${e.pais ? ` / ${e.pais}` : ''}`} />
+            <div style={acoesStyle}>
+              <Botao type="button" onClick={abrirModalEstado}>Abrir consulta de estado</Botao>
+              <Botao type="submit">{cidadeEdicao ? 'Atualizar cidade' : 'Salvar cidade'}</Botao>
             </div>
-
-            {erroModalCidade && <div style={{ color: 'red', fontSize: 14, marginBottom: 12 }}>{erroModalCidade}</div>}
-            {mensagemModalCidade && <div style={{ color: 'green', fontSize: 14, marginBottom: 12 }}>{mensagemModalCidade}</div>}
-
-            {modoModalCidade === 'consulta' && (
-              <>
-                <div style={{ marginBottom: 12 }}>
-                  <input
-                    type="text"
-                    placeholder="Filtrar cidade..."
-                    value={filtroCidadeModal}
-                    onChange={(e) => setFiltroCidadeModal(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>ID</th>
-                        <th style={thStyle}>Cidade</th>
-                        <th style={thStyle}>DDD</th>
-                        <th style={thStyle}>Estado</th>
-                        <th style={thStyle}>Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {cidadesFiltradas.length === 0 && (
-                        <tr>
-                          <td colSpan={5} style={tdEmptyStyle}>Nenhuma cidade encontrada.</td>
-                        </tr>
-                      )}
-
-                      {cidadesFiltradas.map((c, index) => (
-                        <tr key={c.id_cidade ?? c.idcidade ?? index}>
-                          <td style={tdStyle}>{c.id_cidade ?? c.idcidade}</td>
-                          <td style={tdStyle}>{c.cidade}</td>
-                          <td style={tdStyle}>{c.ddd || '-'}</td>
-                          <td style={tdStyle}>{c.estado ? `${c.estado}${c.uf ? ` - ${c.uf}` : ''}` : '-'}</td>
-                          <td style={tdStyle}>
-                            <button
-                              type="button"
-                              onClick={() => selecionarCidade(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#16a34a',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Selecionar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => editarCidade(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#3b82f6',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Editar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => excluirCidade(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#ef4444',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Excluir
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-
-            {modoModalCidade === 'cadastro' && (
-              <form onSubmit={salvarCidade} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px 18px' }}>
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Cidade *</label>
-                    <input
-                      type="text"
-                      value={cidadeNova}
-                      onChange={(e) => setCidadeNova(e.target.value.toUpperCase())}
-                      maxLength={60}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>DDD *</label>
-                    <input
-                      type="text"
-                      value={dddNovaCidade}
-                      onChange={(e) => setDddNovaCidade(e.target.value.toUpperCase())}
-                      maxLength={5}
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={fieldStyle}>
-                  <label style={labelStyle}>Estado *</label>
-                  <select
-                    value={idEstadoNovaCidade}
-                    onChange={(e) => setIdEstadoNovaCidade(e.target.value)}
-                    style={inputStyle}
-                  >
-                    <option value="">SELECIONE...</option>
-                    {estados.map((e, index) => (
-                      <option key={e.id_estado ?? e.idestado ?? index} value={e.id_estado ?? e.idestado}>
-                        {e.estado} - {e.uf} {e.pais ? `/ ${e.pais}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={abrirModalEstado}
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#f59e0b',
-                      color: '#ffffff',
-                    }}
-                  >
-                    Abrir consulta de estado
-                  </button>
-
-                  <button
-                    type="submit"
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {cidadeEdicao ? 'Atualizar cidade' : 'Salvar cidade'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+          </form>
+        </ModalCadastro>
       )}
 
       {modalEstadoAberto && (
-        <div style={modalOverlayStyle}>
-          <div style={modalBoxStyle}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div>
-                <h3 style={{ margin: 0, color: '#111827' }}>Estado</h3>
-                <p style={{ margin: '6px 0 0 0', fontSize: 14, color: '#4b5563' }}>
-                  {modoModalEstado === 'consulta' ? 'Consulta de estados' : estadoEdicao ? 'Editar estado' : 'Cadastrar estado'}
-                </p>
+        <ModalCadastro id="modal-estado" titulo="Estado" modo={modoModalEstado} nivel={2100}
+          descricao={modoModalEstado === 'consulta' ? 'Consulta de estados' : estadoEdicao ? 'Editar estado' : 'Cadastrar estado'}
+          rotuloNovo="Cadastrar estado" onFechar={fecharModalEstado}
+          onConsulta={() => {
+            setModoModalEstado('consulta'); setEstadoEdicao(null);
+            setMensagemModalEstado(''); setErroModalEstado('');
+          }}
+          onNovo={() => {
+            setModoModalEstado('cadastro'); setEstadoEdicao(null); setEstadoNovo('');
+            setUfNovoEstado(''); setIdPaisNovoEstado(''); setMensagemModalEstado(''); setErroModalEstado('');
+          }}
+          erro={erroModalEstado} mensagem={mensagemModalEstado}
+          consulta={
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <Campo id="filtro-estado-modal" aria-label="Pesquisar estados" placeholder="Filtrar estado..."
+                  value={filtroEstadoModal} onChange={(e) => setFiltroEstadoModal(e.target.value)} />
               </div>
-
-              <button
-                type="button"
-                onClick={fecharModalEstado}
-                style={{
-                  backgroundColor: '#ef4444',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 4,
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                }}
-              >
-                Fechar
-              </button>
+              <Tabela titulo="Estados" colunas={colunasEstados} dados={estadosFiltrados}
+                chaveLinha={idEstadoRegistro} mensagemVazia="Nenhum estado encontrado."
+                renderizarAcoes={(registro) => <AcoesRegistro registro={registro} onSelecionar={selecionarEstado} onEditar={editarEstado} onExcluir={excluirEstado} />} />
+            </>
+          }
+        >
+          <form onSubmit={salvarEstado} style={formularioStyle}>
+            <div style={gradeStyle}>
+              <Campo rotulo="Estado *" id="estado-novo" maxLength={50} maiusculas
+                value={estadoNovo} onChange={(e) => setEstadoNovo(e.target.value.toUpperCase())} />
+              <Campo rotulo="UF *" id="uf-estado-novo" maxLength={2} maiusculas
+                value={ufNovoEstado} onChange={(e) => setUfNovoEstado(e.target.value.toUpperCase())} />
             </div>
-
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalEstado('consulta');
-                  setEstadoEdicao(null);
-                  setMensagemModalEstado('');
-                  setErroModalEstado('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: modoModalEstado === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                  backgroundColor: '#ffffff',
-                  color: modoModalEstado === 'consulta' ? '#2563eb' : '#111827',
-                  cursor: 'pointer',
-                }}
-              >
-                Consulta
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalEstado('cadastro');
-                  setEstadoEdicao(null);
-                  setEstadoNovo('');
-                  setUfNovoEstado('');
-                  setIdPaisNovoEstado('');
-                  setMensagemModalEstado('');
-                  setErroModalEstado('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #2563eb',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                Cadastrar estado
-              </button>
+            <Seletor id="pais-estado-novo" rotulo="País *" value={idPaisNovoEstado}
+              onChange={setIdPaisNovoEstado} dados={paises} obterId={idPaisRegistro}
+              obterTexto={(p) => `${p.pais} - ${p.sigla}`} />
+            <div style={acoesStyle}>
+              <Botao type="button" onClick={abrirModalPais}>Abrir consulta de país</Botao>
+              <Botao type="submit">{estadoEdicao ? 'Atualizar estado' : 'Salvar estado'}</Botao>
             </div>
-
-            {erroModalEstado && <div style={{ color: 'red', fontSize: 14, marginBottom: 12 }}>{erroModalEstado}</div>}
-            {mensagemModalEstado && <div style={{ color: 'green', fontSize: 14, marginBottom: 12 }}>{mensagemModalEstado}</div>}
-
-            {modoModalEstado === 'consulta' && (
-              <>
-                <div style={{ marginBottom: 12 }}>
-                  <input
-                    type="text"
-                    placeholder="Filtrar estado..."
-                    value={filtroEstadoModal}
-                    onChange={(e) => setFiltroEstadoModal(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>ID</th>
-                        <th style={thStyle}>Estado</th>
-                        <th style={thStyle}>UF</th>
-                        <th style={thStyle}>País</th>
-                        <th style={thStyle}>Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {estadosFiltrados.length === 0 && (
-                        <tr>
-                          <td colSpan={5} style={tdEmptyStyle}>Nenhum estado encontrado.</td>
-                        </tr>
-                      )}
-
-                      {estadosFiltrados.map((e, index) => (
-                        <tr key={e.id_estado ?? e.idestado ?? index}>
-                          <td style={tdStyle}>{e.id_estado ?? e.idestado}</td>
-                          <td style={tdStyle}>{e.estado}</td>
-                          <td style={tdStyle}>{e.uf}</td>
-                          <td style={tdStyle}>{e.pais || '-'}</td>
-                          <td style={tdStyle}>
-                            <button
-                              type="button"
-                              onClick={() => selecionarEstado(e)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#16a34a',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Selecionar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => editarEstado(e)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#3b82f6',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Editar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => excluirEstado(e)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#ef4444',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Excluir
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-
-            {modoModalEstado === 'cadastro' && (
-              <form onSubmit={salvarEstado} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px 18px' }}>
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Estado *</label>
-                    <input
-                      type="text"
-                      value={estadoNovo}
-                      onChange={(e) => setEstadoNovo(e.target.value.toUpperCase())}
-                      maxLength={50}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>UF *</label>
-                    <input
-                      type="text"
-                      value={ufNovoEstado}
-                      onChange={(e) => setUfNovoEstado(e.target.value.toUpperCase())}
-                      maxLength={2}
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={fieldStyle}>
-                  <label style={labelStyle}>País *</label>
-                  <select
-                    value={idPaisNovoEstado}
-                    onChange={(e) => setIdPaisNovoEstado(e.target.value)}
-                    style={inputStyle}
-                  >
-                    <option value="">SELECIONE...</option>
-                    {paises.map((p, index) => (
-                      <option key={p.id_pais ?? p.idpais ?? index} value={p.id_pais ?? p.idpais}>
-                        {p.pais} - {p.sigla}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    onClick={abrirModalPais}
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#f59e0b',
-                      color: '#ffffff',
-                    }}
-                  >
-                    Abrir consulta de país
-                  </button>
-
-                  <button
-                    type="submit"
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {estadoEdicao ? 'Atualizar estado' : 'Salvar estado'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+          </form>
+        </ModalCadastro>
       )}
 
       {modalPaisAberto && (
-        <div style={modalOverlayStyle}>
-          <div style={modalBoxStyle}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <div>
-                <h3 style={{ margin: 0, color: '#111827' }}>País</h3>
-                <p style={{ margin: '6px 0 0 0', fontSize: 14, color: '#4b5563' }}>
-                  {modoModalPais === 'consulta' ? 'Consulta de países' : paisEdicao ? 'Editar país' : 'Cadastrar país'}
-                </p>
+        <ModalCadastro id="modal-pais" titulo="País" modo={modoModalPais} nivel={2200}
+          descricao={modoModalPais === 'consulta' ? 'Consulta de países' : paisEdicao ? 'Editar país' : 'Cadastrar país'}
+          rotuloNovo="Cadastrar país" onFechar={fecharModalPais}
+          onConsulta={() => {
+            setModoModalPais('consulta'); setPaisEdicao(null); setMensagemModalPais(''); setErroModalPais('');
+          }}
+          onNovo={() => {
+            setModoModalPais('cadastro'); setPaisEdicao(null); setPaisNovo(''); setSiglaNovoPais('');
+            setDdiNovoPais(''); setMoedaNovoPais(''); setMensagemModalPais(''); setErroModalPais('');
+          }}
+          erro={erroModalPais} mensagem={mensagemModalPais}
+          consulta={
+            <>
+              <div style={{ marginBottom: 12 }}>
+                <Campo id="filtro-pais-modal" aria-label="Pesquisar países" placeholder="Filtrar país..."
+                  value={filtroPaisModal} onChange={(e) => setFiltroPaisModal(e.target.value)} />
               </div>
-
-              <button
-                type="button"
-                onClick={fecharModalPais}
-                style={{
-                  backgroundColor: '#ef4444',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 4,
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                }}
-              >
-                Fechar
-              </button>
+              <Tabela titulo="Países" colunas={colunasPaises} dados={paisesFiltrados}
+                chaveLinha={idPaisRegistro} mensagemVazia="Nenhum país encontrado."
+                renderizarAcoes={(registro) => <AcoesRegistro registro={registro} onSelecionar={selecionarPais} onEditar={editarPais} onExcluir={excluirPais} />} />
+            </>
+          }
+        >
+          <form onSubmit={salvarPais} style={formularioStyle}>
+            <div style={gradeStyle}>
+              <Campo rotulo="País *" id="pais-novo" maxLength={60} maiusculas
+                value={paisNovo} onChange={(e) => setPaisNovo(e.target.value.toUpperCase())} />
+              <Campo rotulo="Sigla *" id="sigla-pais-novo" maxLength={3} maiusculas
+                value={siglaNovoPais} onChange={(e) => setSiglaNovoPais(e.target.value.toUpperCase())} />
             </div>
-
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalPais('consulta');
-                  setPaisEdicao(null);
-                  setMensagemModalPais('');
-                  setErroModalPais('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: modoModalPais === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                  backgroundColor: '#ffffff',
-                  color: modoModalPais === 'consulta' ? '#2563eb' : '#111827',
-                  cursor: 'pointer',
-                }}
-              >
-                Consulta
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalPais('cadastro');
-                  setPaisEdicao(null);
-                  setPaisNovo('');
-                  setSiglaNovoPais('');
-                  setDdiNovoPais('');
-                  setMoedaNovoPais('');
-                  setMensagemModalPais('');
-                  setErroModalPais('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #2563eb',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                Cadastrar país
-              </button>
+            <div style={gradeStyle}>
+              <Campo rotulo="DDI *" id="ddi-pais-novo" maxLength={5} inputMode="numeric"
+                value={ddiNovoPais} onChange={(e) => setDdiNovoPais(e.target.value.replace(/[^\d+]/g, '').slice(0, 5))} />
+              <Campo rotulo="Moeda *" id="moeda-pais-novo" maxLength={40} maiusculas
+                value={moedaNovoPais} onChange={(e) => setMoedaNovoPais(e.target.value.toUpperCase())} />
             </div>
-
-            {erroModalPais && <div style={{ color: 'red', fontSize: 14, marginBottom: 12 }}>{erroModalPais}</div>}
-            {mensagemModalPais && <div style={{ color: 'green', fontSize: 14, marginBottom: 12 }}>{mensagemModalPais}</div>}
-
-            {modoModalPais === 'consulta' && (
-              <>
-                <div style={{ marginBottom: 12 }}>
-                  <input
-                    type="text"
-                    placeholder="Filtrar país..."
-                    value={filtroPaisModal}
-                    onChange={(e) => setFiltroPaisModal(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>ID</th>
-                        <th style={thStyle}>País</th>
-                        <th style={thStyle}>Sigla</th>
-                        <th style={thStyle}>DDI</th>
-                        <th style={thStyle}>Moeda</th>
-                        <th style={thStyle}>Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {paisesFiltrados.length === 0 && (
-                        <tr>
-                          <td colSpan={6} style={tdEmptyStyle}>Nenhum país encontrado.</td>
-                        </tr>
-                      )}
-
-                      {paisesFiltrados.map((p, index) => (
-                        <tr key={p.id_pais ?? p.idpais ?? index}>
-                          <td style={tdStyle}>{p.id_pais ?? p.idpais}</td>
-                          <td style={tdStyle}>{p.pais}</td>
-                          <td style={tdStyle}>{p.sigla || '-'}</td>
-                          <td style={tdStyle}>{p.ddi || '-'}</td>
-                          <td style={tdStyle}>{p.moeda || '-'}</td>
-                          <td style={tdStyle}>
-                            <button
-                              type="button"
-                              onClick={() => selecionarPais(p)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#16a34a',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Selecionar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => editarPais(p)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#3b82f6',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Editar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => excluirPais(p)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#ef4444',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Excluir
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-
-            {modoModalPais === 'cadastro' && (
-              <form onSubmit={salvarPais} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '14px 18px' }}>
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>País *</label>
-                    <input
-                      type="text"
-                      value={paisNovo}
-                      onChange={(e) => setPaisNovo(e.target.value.toUpperCase())}
-                      maxLength={60}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Sigla *</label>
-                    <input
-                      type="text"
-                      value={siglaNovoPais}
-                      onChange={(e) => setSiglaNovoPais(e.target.value.toUpperCase())}
-                      maxLength={3}
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '14px 18px' }}>
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>DDI *</label>
-                    <input
-                      type="text"
-                      value={ddiNovoPais}
-                      onChange={(e) => setDdiNovoPais(e.target.value.toUpperCase())}
-                      maxLength={5}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Moeda *</label>
-                    <input
-                      type="text"
-                      value={moedaNovoPais}
-                      onChange={(e) => setMoedaNovoPais(e.target.value.toUpperCase())}
-                      maxLength={40}
-                      style={inputStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="submit"
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {paisEdicao ? 'Atualizar país' : 'Salvar país'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+            <div style={acoesStyle}>
+              <Botao type="submit">{paisEdicao ? 'Atualizar país' : 'Salvar país'}</Botao>
+            </div>
+          </form>
+        </ModalCadastro>
       )}
 
       {modalCondicaoAberto && (
-        <div style={modalOverlayStyle}>
-          <div style={{ ...modalBoxStyle, maxWidth: 980 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 16,
-                gap: 12,
-              }}
-            >
-              <div>
-                <h3 style={{ margin: 0, color: '#111827' }}>Condição de pagamento</h3>
-                <p style={{ margin: '6px 0 0 0', fontSize: 13, color: '#6b7280' }}>
-                  Consulta e cadastro de condições de pagamento
-                </p>
-              </div>
+  <CondicaoPagamento
+    emModal
+    onSelecionar={selecionarCondicao}
+    onAtualizar={async (evento) => {
+      await carregarCondicoes();
 
-              <button
-                type="button"
-                onClick={fecharModalCondicao}
-                style={{
-                  backgroundColor: '#ef4444',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 4,
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                }}
-              >
-                Fechar
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalCondicao('consulta');
-                  setCondicaoEdicao(null);
-                  setMensagemModalCondicao('');
-                  setErroModalCondicao('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: modoModalCondicao === 'consulta' ? '1px solid #2563eb' : '1px solid #d1d5db',
-                  backgroundColor: '#ffffff',
-                  color: modoModalCondicao === 'consulta' ? '#2563eb' : '#111827',
-                  cursor: 'pointer',
-                }}
-              >
-                Consulta
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setModoModalCondicao('cadastro');
-                  setCondicaoEdicao(null);
-                  setCondicaoNova('');
-                  setParcelasNova('');
-                  setJurosNova('');
-                  setMultaNova('');
-                  setDescontoNova('');
-                  setMensagemModalCondicao('');
-                  setErroModalCondicao('');
-                }}
-                style={{
-                  padding: '6px 12px',
-                  fontSize: 14,
-                  borderRadius: 4,
-                  border: '1px solid #2563eb',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  cursor: 'pointer',
-                }}
-              >
-                Cadastrar condição
-              </button>
-            </div>
-
-            {erroModalCondicao && (
-              <div style={{ color: 'red', fontSize: 14, marginBottom: 12 }}>
-                {erroModalCondicao}
-              </div>
-            )}
-
-            {mensagemModalCondicao && (
-              <div style={{ color: 'green', fontSize: 14, marginBottom: 12 }}>
-                {mensagemModalCondicao}
-              </div>
-            )}
-
-            {modoModalCondicao === 'consulta' && (
-              <>
-                <div style={{ marginBottom: 16 }}>
-                  <input
-                    type="text"
-                    placeholder="Filtrar condição, parcelas, juros, multa ou desconto..."
-                    value={filtroCondicaoModal}
-                    onChange={(e) => setFiltroCondicaoModal(e.target.value)}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-                    <thead>
-                      <tr>
-                        <th style={thStyle}>ID</th>
-                        <th style={thStyle}>Condição</th>
-                        <th style={thStyle}>Parcelas</th>
-                        <th style={thStyle}>Juros</th>
-                        <th style={thStyle}>Multa</th>
-                        <th style={thStyle}>Desconto</th>
-                        <th style={thStyle}>Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-  {condicoesFiltradas.length === 0 && (
-    <tr>
-      <td colSpan={7} style={tdEmptyStyle}>
-        Nenhuma condição encontrada.
-      </td>
-    </tr>
-  )}
-
-  {condicoesFiltradas.map((c, index) => (
-    <tr key={c.id_condicao ?? c.idcondicao ?? index}>
-      <td style={tdStyle}>{c.id_condicao ?? c.idcondicao}</td>
-      <td style={tdStyle}>{c.cond_pagamento ?? c.condpagamento}</td>
-      <td style={tdStyle}>{c.num_parcelas ?? c.parcelas ?? '0'}</td>
-      <td style={tdStyle}>{c.taxa_juros ?? c.juros ?? '0.00'}</td>
-      <td style={tdStyle}>{c.multa ?? '0.00'}</td>
-      <td style={tdStyle}>{c.desconto ?? '0.00'}</td>
-      <td style={tdStyle}>
-                            <button
-                              type="button"
-                              onClick={() => selecionarCondicao(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#16a34a',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Selecionar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => editarCondicao(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                marginRight: 4,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#3b82f6',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Editar
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => excluirCondicao(c)}
-                              style={{
-                                padding: '4px 8px',
-                                fontSize: 12,
-                                borderRadius: 4,
-                                border: 'none',
-                                cursor: 'pointer',
-                                backgroundColor: '#ef4444',
-                                color: '#ffffff',
-                              }}
-                            >
-                              Excluir
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-
-            {modoModalCondicao === 'cadastro' && (
-              <form onSubmit={salvarCondicao} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={fieldStyle}>
-                  <label style={labelStyle}>Condição de pagamento *</label>
-                  <input
-                    type="text"
-                    value={condicaoNova}
-                    onChange={(e) => setCondicaoNova(e.target.value.toUpperCase())}
-                    maxLength={60}
-                    style={inputStyle}
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '14px 18px' }}>
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Parcelas</label>
-                    <input
-                      type="number"
-                      value={parcelasNova}
-                      onChange={(e) => setParcelasNova(e.target.value)}
-                      style={inputNormalStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Juros</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={jurosNova}
-                      onChange={(e) => setJurosNova(e.target.value)}
-                      style={inputNormalStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Multa</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={multaNova}
-                      onChange={(e) => setMultaNova(e.target.value)}
-                      style={inputNormalStyle}
-                    />
-                  </div>
-
-                  <div style={fieldStyle}>
-                    <label style={labelStyle}>Desconto</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={descontoNova}
-                      onChange={(e) => setDescontoNova(e.target.value)}
-                      style={inputNormalStyle}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="submit"
-                    style={{
-                      padding: '8px 12px',
-                      fontSize: 13,
-                      borderRadius: 4,
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: '#2563eb',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {condicaoEdicao ? 'Atualizar condição' : 'Salvar condição'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+      if (
+        evento?.tipo === 'exclusao' &&
+        String(idCondicao) === String(evento.id)
+      ) {
+        setIdCondicao('');
+      }
+    }}
+    onFechar={() => {
+      fecharModalCondicao();
+      carregarCondicoes();
+    }}
+  />
+)}
+    </>
   );
 }

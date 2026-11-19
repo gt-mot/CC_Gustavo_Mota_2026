@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { cpfValido, cnpjValido, erroSite } from '@/lib/validacoes';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 function somenteNumeros(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -93,7 +95,63 @@ export async function PUT(request, context) {
       );
     }
 
+    // Confere os dígitos verificadores
+    if (tipo === 'F' && !cpfValido(cpf)) {
+      return NextResponse.json(
+        { message: 'Informe um CPF válido.' },
+        { status: 400 }
+      );
+    }
+
+    if (tipo === 'J' && !cnpjValido(cnpj)) {
+      return NextResponse.json(
+        { message: 'Informe um CNPJ válido.' },
+        { status: 400 }
+      );
+    }
+
+    const limite =
+      limiteCredito === '' || limiteCredito === null || limiteCredito === undefined
+        ? 0
+        : Number(limiteCredito);
+    if (!Number.isFinite(limite) || limite < 0 || limite > 99999999.99) {
+      return NextResponse.json(
+        { message: 'O limite de crédito deve ser um valor entre 0 e 99.999.999,99.' },
+        { status: 400 }
+      );
+    }
+
+    const problemaSite = erroSite(site);
+    if (problemaSite) {
+      return NextResponse.json({ message: problemaSite }, { status: 400 });
+    }
+
+    // A compra usa a condição do fornecedor, então ela é obrigatória
+    if (!idCondicao || !Number.isInteger(idCondicao) || idCondicao <= 0) {
+      return NextResponse.json(
+        { message: 'Selecione a condição de pagamento do fornecedor.' },
+        { status: 400 }
+      );
+    }
+
     conn = await getConnection();
+
+    const [condicaoRows] = await conn.execute(
+      'SELECT ativo FROM condicao_pagamento WHERE id_condicao = ? LIMIT 1',
+      [idCondicao]
+    );
+    if (!condicaoRows.length) {
+      return NextResponse.json(
+        { message: 'Condição de pagamento não encontrada.' },
+        { status: 400 }
+      );
+    }
+    if (!condicaoRows[0].ativo) {
+      return NextResponse.json(
+        { message: 'A condição de pagamento selecionada está inativa.' },
+        { status: 400 }
+      );
+    }
 
     if (tipo === 'J') {
       const [existeCnpj] = await conn.execute(
@@ -153,7 +211,7 @@ export async function PUT(request, context) {
         nomeFantasia,
         email || null,
         telefone,
-        site || null,
+        site ? site.toLowerCase() : null,
         logradouro || null,
         numero || null,
         complemento || null,
@@ -162,9 +220,7 @@ export async function PUT(request, context) {
         tipo === 'J' ? cnpj : null,
         tipo === 'F' ? cpf : null,
         rg || null,
-        limiteCredito === '' || limiteCredito === null || limiteCredito === undefined
-          ? 0
-          : Number(limiteCredito),
+        limite,
         idCidade,
         idCondicao,
         usuario,
@@ -186,13 +242,7 @@ export async function PUT(request, context) {
   } catch (error) {
     console.error('Erro ao atualizar fornecedor:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar fornecedor.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar fornecedor.');
   } finally {
     if (conn) await conn.end();
   }
@@ -230,13 +280,7 @@ export async function DELETE(request, context) {
   } catch (error) {
     console.error('Erro ao excluir fornecedor:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Não foi possível excluir o fornecedor.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Não foi possível excluir o fornecedor.');
   } finally {
     if (conn) await conn.end();
   }

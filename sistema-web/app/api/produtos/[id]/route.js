@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { erroNaoNegativo, primeiroErro } from '@/lib/validacoes';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET(request, context) {
   let conn;
@@ -48,13 +50,7 @@ export async function GET(request, context) {
   } catch (error) {
     console.error('Erro ao buscar produto:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao buscar produto.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao buscar produto.');
   } finally {
     if (conn) await conn.end();
   }
@@ -101,6 +97,19 @@ export async function PUT(request, context) {
         },
         { status: 400 }
       );
+    }
+
+    // Valores não podem ser negativos e o peso líquido não passa do bruto
+    const erroDados = primeiroErro(
+      erroNaoNegativo(peso_bruto, 'O peso bruto', 9999999.999),
+      erroNaoNegativo(peso_liquido, 'O peso líquido', 9999999.999),
+      peso_liquido > peso_bruto ? 'O peso líquido não pode ser maior que o peso bruto.' : '',
+      erroNaoNegativo(preco_venda, 'O preço de venda'),
+      erroNaoNegativo(preco_compra, 'O preço de compra'),
+      erroNaoNegativo(saldo, 'O saldo')
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
     }
 
     conn = await getConnection();
@@ -150,13 +159,7 @@ export async function PUT(request, context) {
   } catch (error) {
     console.error('Erro ao atualizar produto:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar produto.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar produto.');
   } finally {
     if (conn) await conn.end();
   }
@@ -194,13 +197,7 @@ export async function DELETE(request, context) {
   } catch (error) {
     console.error('Erro ao excluir produto:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao excluir produto.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao excluir produto.');
   } finally {
     if (conn) await conn.end();
   }

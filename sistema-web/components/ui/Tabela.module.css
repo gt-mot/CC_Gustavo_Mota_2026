@@ -1,0 +1,66 @@
+.titulo {
+  margin-top: 0;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+
+  border-bottom: 1px solid #d1d5db;
+
+  color: #111827;
+  font-size: 18px;
+}
+
+.container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+
+  color: #111827;
+  font-size: 14px;
+}
+
+.tabela th {
+  padding: 8px;
+  border-bottom: 1px solid #d1d5db;
+
+  color: #111827;
+  font-weight: 600;
+  text-align: left;
+}
+
+.tabela td {
+  padding: 8px;
+  border-bottom: 1px solid #e5e7eb;
+
+  color: #111827;
+  text-align: left;
+}
+
+.tabela thead tr {
+  background-color: #f9fafb;
+}
+
+.tabela tbody tr:nth-child(even) {
+  background-color: #f3f4f6;
+}
+
+.tabela tbody tr:hover {
+  background-color: #e5e7eb;
+}
+
+.tabela .celulaVazia {
+  padding: 16px 8px;
+
+  color: #6b7280;
+  font-style: italic;
+  text-align: center;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
