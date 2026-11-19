@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET() {
   let conn;
@@ -25,13 +26,7 @@ export async function GET() {
     return NextResponse.json(rows, { status: 200 });
   } catch (error) {
     console.error('Erro ao listar estados:', error);
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar estados.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar estados.');
   } finally {
     if (conn) await conn.end();
   }
@@ -85,13 +80,7 @@ export async function POST(request) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar estado.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao cadastrar estado.');
   } finally {
     if (conn) await conn.end();
   }

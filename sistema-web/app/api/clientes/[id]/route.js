@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
+import {
+  cpfValido, cnpjValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
+} from '@/lib/validacoes';
 
 export async function GET(request, { params }) {
   let conn;
@@ -31,6 +35,7 @@ export async function GET(request, { params }) {
         c.cpf,
         c.cnpj,
         c.rg,
+        c.inscricao_estadual,
         c.limiteCredito,
         c.id_condicao,
         c.data_inclusao,
@@ -54,13 +59,7 @@ export async function GET(request, { params }) {
   } catch (error) {
     console.error('Erro ao buscar cliente:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao buscar cliente.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao buscar cliente.');
   } finally {
     if (conn) await conn.end();
   }
@@ -93,6 +92,8 @@ export async function PUT(request, { params }) {
     const cpf = body?.cpf?.trim() || null;
     const cnpj = body?.cnpj?.trim() || null;
     const rg = body?.rg?.trim().toUpperCase() || null;
+    const inscricao_estadual =
+  body?.inscricao_estadual?.trim().toUpperCase() || null;
     const limiteCredito =
       body?.limiteCredito !== undefined && body?.limiteCredito !== null
         ? Number(body.limiteCredito)
@@ -119,6 +120,30 @@ export async function PUT(request, { params }) {
         { message: 'Para pessoa jurídica, informe o CNPJ.' },
         { status: 400 }
       );
+    }
+
+    // Confere os dígitos verificadores (somente números)
+    if (cpf && !cpfValido(cpf)) {
+      return NextResponse.json(
+        { message: 'Informe um CPF válido (somente os 11 números).' },
+        { status: 400 }
+      );
+    }
+
+    if (cnpj && !cnpjValido(cnpj)) {
+      return NextResponse.json(
+        { message: 'Informe um CNPJ válido (somente os 14 caracteres, sem pontuação).' },
+        { status: 400 }
+      );
+    }
+
+    const erroDados = primeiroErro(
+      erroNaoNegativo(limiteCredito, 'O limite de crédito'),
+      erroData(data_nascimento, 'A data de nascimento'),
+      erroCep(cep)
+    );
+    if (erroDados) {
+      return NextResponse.json({ message: erroDados }, { status: 400 });
     }
 
     conn = await getConnection();
@@ -180,6 +205,7 @@ export async function PUT(request, { params }) {
         cpf = ?,
         cnpj = ?,
         rg = ?,
+        inscricao_estadual = ?,
         limiteCredito = ?,
         id_condicao = ?,
         usuario = ?
@@ -201,13 +227,38 @@ export async function PUT(request, { params }) {
       cpf,
       cnpj,
       rg,
+      inscricao_estadual,
       limiteCredito,
       id_condicao,
       usuario,
       numId,
     ];
+     
+    console.log('Diagnóstico do UPDATE de clientes:', {
+  quantidadeEsperada: 19,
+  quantidadeRecebida: paramsUpdate.length,
+  parametros: Array.from(paramsUpdate, (valor, indice) => ({
+    posicao: indice + 1,
+    tipo:
+      valor === null
+        ? 'null'
+        : Array.isArray(valor)
+          ? 'array'
+          : valor instanceof Date
+            ? 'Date'
+            : typeof valor,
+    numeroNaoFinito:
+      typeof valor === 'number' && !Number.isFinite(valor),
+  })),
+});
 
-    const [result] = await conn.execute(sql, paramsUpdate);
+if (paramsUpdate.length !== 19) {
+  throw new Error(
+    `UPDATE de clientes: esperados 19 parâmetros, recebidos ${paramsUpdate.length}.`
+  );
+}
+
+const [result] = await conn.execute(sql, paramsUpdate);
 
     if (!result || result.affectedRows === 0) {
       return NextResponse.json(
@@ -223,13 +274,7 @@ export async function PUT(request, { params }) {
   } catch (error) {
     console.error('Erro ao atualizar cliente:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar cliente.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar cliente.');
   } finally {
     if (conn) await conn.end();
   }
@@ -267,14 +312,7 @@ export async function DELETE(request, { params }) {
   } catch (error) {
     console.error('Erro ao excluir cliente:', error);
 
-    return NextResponse.json(
-      {
-        message:
-          'Não foi possível excluir o cliente. Verifique se há vínculos com outras tabelas.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Não foi possível excluir o cliente. Verifique se há vínculos com outras tabelas.');
   } finally {
     if (conn) await conn.end();
   }

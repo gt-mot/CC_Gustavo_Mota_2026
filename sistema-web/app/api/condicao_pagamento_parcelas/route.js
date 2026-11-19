@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET(request) {
   let conn;
@@ -39,13 +40,7 @@ export async function GET(request) {
   } catch (error) {
     console.error('Erro ao listar parcelas da condição:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar parcelas da condição.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao listar parcelas da condição.');
   } finally {
     if (conn) await conn.end();
   }
@@ -53,6 +48,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   let conn;
+  let transacao = false;
 
   try {
     const body = await request.json();
@@ -76,8 +72,10 @@ export async function POST(request) {
     }
 
     conn = await getConnection();
+    await conn.beginTransaction();
+    transacao = true;
 
-    // Apaga parcelas anteriores da condição
+    // Apaga parcelas anteriores da condição (tudo na mesma transação)
     await conn.execute(
       'DELETE FROM condicao_pagamento_parcelas WHERE id_condicao = ?',
       [id_condicao],
@@ -118,20 +116,18 @@ export async function POST(request) {
       );
     }
 
+    await conn.commit();
+    transacao = false;
+
     return NextResponse.json(
       { message: 'Parcelas da condição salvas com sucesso.' },
       { status: 201 },
     );
   } catch (error) {
+    if (transacao) await conn.rollback().catch(() => {});
     console.error('Erro ao salvar parcelas da condição:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao salvar parcelas da condição.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao salvar parcelas da condição.');
   } finally {
     if (conn) await conn.end();
   }

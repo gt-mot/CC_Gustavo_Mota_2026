@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function GET() {
   let conn;
@@ -24,13 +25,7 @@ export async function GET() {
     return NextResponse.json(rows, { status: 200 });
   } catch (error) {
     console.error('Erro ao listar países:', error);
-    return NextResponse.json(
-      {
-        message: 'Erro ao listar países.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao listar países.');
   } finally {
     if (conn) await conn.end();
   }
@@ -46,6 +41,28 @@ export async function POST(request) {
     if (!pais || !sigla || !ddi || !moeda) {
       return NextResponse.json(
         { message: 'Informe país, sigla, DDI e moeda.' },
+        { status: 400 }
+      );
+    }
+
+    // DDI só com números (pode começar com +); sigla com 2 ou 3 letras
+    if (!/^\+?\d{1,4}$/.test(String(ddi).trim())) {
+      return NextResponse.json(
+        { message: 'O DDI deve conter apenas números (ex.: 55 ou +55).' },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[A-Za-z]{2,3}$/.test(String(sigla).trim())) {
+      return NextResponse.json(
+        { message: 'A sigla deve ter 2 ou 3 letras.' },
+        { status: 400 }
+      );
+    }
+
+    if (String(pais).trim().length > 60 || String(moeda).trim().length > 30) {
+      return NextResponse.json(
+        { message: 'O nome do país vai até 60 caracteres e a moeda até 30.' },
         { status: 400 }
       );
     }
@@ -70,13 +87,15 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error('Erro ao cadastrar país:', error);
-    return NextResponse.json(
-      {
-        message: 'Erro ao cadastrar país.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return NextResponse.json(
+        { message: 'Já existe um país cadastrado com essa sigla.' },
+        { status: 409 }
+      );
+    }
+
+    return respostaErroBanco(error, 'Erro ao cadastrar país.');
   } finally {
     if (conn) await conn.end();
   }

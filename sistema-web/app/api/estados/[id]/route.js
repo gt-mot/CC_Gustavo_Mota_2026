@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function PUT(request, context) {
   let conn;
@@ -65,13 +66,7 @@ export async function PUT(request, context) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar estado.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar estado.');
   } finally {
     if (conn) await conn.end();
   }
@@ -118,13 +113,7 @@ export async function DELETE(request, context) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao excluir estado.',
-        error: error.message,
-      },
-      { status: 500 }
-    );
+    return respostaErroBanco(error, 'Erro ao excluir estado.');
   } finally {
     if (conn) await conn.end();
   }

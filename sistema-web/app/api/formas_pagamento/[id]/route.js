@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { respostaErroBanco } from '@/lib/erros-banco';
 
 export async function PUT(request, context) {
   let conn;
@@ -68,13 +69,7 @@ export async function PUT(request, context) {
   } catch (error) {
     console.error('Erro ao atualizar forma de pagamento:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao atualizar forma de pagamento.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao atualizar forma de pagamento.');
   } finally {
     if (conn) await conn.end();
   }
@@ -112,13 +107,7 @@ export async function DELETE(request, context) {
   } catch (error) {
     console.error('Erro ao excluir forma de pagamento:', error);
 
-    return NextResponse.json(
-      {
-        message: 'Erro ao excluir forma de pagamento.',
-        error: error.message,
-      },
-      { status: 500 },
-    );
+    return respostaErroBanco(error, 'Erro ao excluir forma de pagamento.');
   } finally {
     if (conn) await conn.end();
   }
