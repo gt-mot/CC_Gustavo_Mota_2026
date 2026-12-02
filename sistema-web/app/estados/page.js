@@ -203,6 +203,11 @@ export default function EstadosPage() {
       return;
     }
 
+    if (!/^[A-Z]{2}$/.test(uf.trim().toUpperCase())) {
+      setErro('A UF deve ter 2 letras.');
+      return;
+    }
+
     if (!idPais) {
       setErro('País é obrigatório.');
       return;
@@ -380,24 +385,14 @@ export default function EstadosPage() {
             </p>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '14px 18px',
-            }}
-          >
-            <div
-              style={{
-                flex: '2 1 260px',
-                minWidth: 0,
-              }}
-            >
+          <div className="linha-campos">
+            <div>
               <Campo
                 rotulo="Estado *"
                 id="estado"
                 name="estado"
                 maxLength={50}
+                maxCh={50}
                 required
                 maiusculas
                 value={estado}
@@ -407,30 +402,27 @@ export default function EstadosPage() {
               />
             </div>
 
-            <div
-              style={{
-                flex: '1 1 120px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="UF *"
                 id="uf"
                 name="uf"
-                maxLength={3}
+                maxLength={2}
+                maxCh={2}
                 required
                 maiusculas
                 value={uf}
                 onChange={(e) =>
-                  setUf(e.target.value.toUpperCase())
+                  setUf(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))
                 }
               />
             </div>
 
+            {/* lista: largura pela maior opção (país, 60) + seta */}
             <div
+              className="campo-ch campo-ch-maiusculas campo-ch-icone"
               style={{
-                flex: '2 1 260px',
-                minWidth: 0,
+                '--max-ch': 60,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 4,

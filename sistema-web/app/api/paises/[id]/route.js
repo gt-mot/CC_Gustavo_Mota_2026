@@ -50,10 +50,10 @@ export async function PUT(request, context) {
     const [result] = await conn.execute(
       'UPDATE paises SET pais = ?, sigla = ?, ddi = ?, moeda = ?, usuario = ? WHERE id_pais = ?',
       [
-        pais.trim().toUpperCase(),
-        sigla.trim().toUpperCase(),
-        ddi.trim().toUpperCase(),
-        moeda.trim().toUpperCase(),
+        String(pais).trim().toUpperCase(),
+        String(sigla).trim().toUpperCase(),
+        String(ddi).trim().toUpperCase(),
+        String(moeda).trim().toUpperCase(),
         (usuario || 'ADMIN').trim().toUpperCase(),
         numId,
       ]

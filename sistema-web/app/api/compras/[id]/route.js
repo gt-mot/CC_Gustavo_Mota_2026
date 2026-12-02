@@ -79,12 +79,11 @@ export async function GET(request, { params }) {
     let sql = consulta.sql;
     const parametros = consulta.parametros(termo);
 
-    // Veículos: transportador=<id> lista os da transportadora; transportador=proprio, a frota própria
+    // Veículos: transportador=<id> lista só os da transportadora
     if (tipo === 'veiculos') {
       const dono = searchParams.get('transportador') || '';
       let condicao = '';
-      if (dono === 'proprio') condicao = 'id_transportador IS NULL';
-      else if (dono) {
+      if (dono) {
         condicao = 'id_transportador = ?';
         parametros.push(inteiro(dono, 'Transportadora'));
       }

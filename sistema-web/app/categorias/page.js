@@ -275,25 +275,14 @@ export default function CategoriasPage() {
             </p>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '14px 18px',
-            }}
-          >
-            <div
-              style={{
-                flex: '1 1 260px',
-                minWidth: 0,
-                maxWidth: 420,
-              }}
-            >
+          <div className="linha-campos">
+            <div>
               <Campo
                 rotulo="Categoria"
                 id="categoria"
                 name="categoria"
                 maxLength={50}
+                maxCh={50}
                 required
                 maiusculas
                 value={categoria}
@@ -303,18 +292,14 @@ export default function CategoriasPage() {
               />
             </div>
 
-            <div
-              style={{
-                flex: '1 1 260px',
-                minWidth: 0,
-                maxWidth: 420,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="Descrição"
                 id="descricao"
                 name="descricao"
                 maxLength={50}
+                maxCh={50}
+                maiusculas
                 value={descricao}
                 onChange={(e) =>
                   setDescricao(e.target.value.toUpperCase())

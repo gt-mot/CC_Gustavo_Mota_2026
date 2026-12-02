@@ -62,6 +62,7 @@ export default function MarcasVeiculoPage() {
             rotulo="Marca *"
             id="marca"
             maxLength={20}
+            maxCh={20}
             required
             maiusculas
             value={marca}

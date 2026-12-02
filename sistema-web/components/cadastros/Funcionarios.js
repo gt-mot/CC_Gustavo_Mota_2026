@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buscarCep, AVISO_CONSULTANDO } from '@/lib/cep';
-import { erroCpfCnpj, hojeISO } from '@/lib/validacoes';
+import { erroCpfCnpj, erroIdadeMinima, erroSiglaDdi, erroTelefone, hojeISO } from '@/lib/validacoes';
 import Botao from '@/components/ui/Botao';
-import Campo from '@/components/ui/Campo';
+import Campo, { larguraCh } from '@/components/ui/Campo';
+import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
 
@@ -15,19 +16,16 @@ const selectStyle = {
 const fieldStyle = { display: 'flex', flexDirection: 'column', minWidth: 0, gap: 4 };
 const labelStyle = { fontSize: 13, color: '#111111', fontWeight: 500 };
 const acoesStyle = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 };
-const gradeStyle = {
-  display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
-  gap: '14px 18px', alignItems: 'start',
-};
 const formularioStyle = { display: 'flex', flexDirection: 'column', gap: 14 };
 const erroStyle = { color: '#dc2626', fontSize: 14, margin: '0 0 12px' };
 const mensagemStyle = { color: '#15803d', fontSize: 14, margin: '0 0 12px' };
 
 function Seletor({
-  id, rotulo, value, onChange, dados, obterId, obterTexto, required = false, acao,
+  id, rotulo, value, onChange, dados, obterId, obterTexto, required = false, acao, maxCh,
 }) {
+  const tamanho = larguraCh(maxCh, { maiusculas: true, icone: true });
   return (
-    <div style={fieldStyle}>
+    <div className={tamanho.className || undefined} style={{ ...fieldStyle, ...tamanho.style }}>
       <label htmlFor={id} style={labelStyle}>{rotulo}</label>
       <select id={id} required={required} value={value} onChange={(e) => onChange(e.target.value)} style={selectStyle}>
         <option value="">SELECIONE...</option>
@@ -76,7 +74,8 @@ function ModalCadastro({
       alignItems: 'center', justifyContent: 'center',
     }}>
       <div role="dialog" aria-modal="true" aria-labelledby={`titulo-${id}`} aria-describedby={`descricao-${id}`} style={{
-        width: '100%', maxWidth: 900, maxHeight: '90vh', overflowY: 'auto',
+        width: modo === 'cadastro' ? 'auto' : '100%', minWidth: 'min(100%, 420px)',
+        maxWidth: 900, maxHeight: '90vh', overflowY: 'auto',
         backgroundColor: '#ffffff', color: '#111827', fontFamily: 'Arial, sans-serif',
         borderRadius: 8, padding: 24, boxShadow: '0 10px 30px rgba(0,0,0,0.20)',
       }}>
@@ -521,6 +520,16 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
       return;
     }
 
+    if (erroTelefone(telefone)) {
+      setErro(erroTelefone(telefone));
+      return;
+    }
+
+    if (erroIdadeMinima(dataNascimento, 14)) {
+      setErro(erroIdadeMinima(dataNascimento, 14));
+      return;
+    }
+
     if (!idCargo) {
       setErro('Cargo é obrigatório.');
       return;
@@ -550,7 +559,7 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
       email: email.trim(),
       telefone: limitarNumeros(telefone, 15),
       id_cargo: idCargo ? Number(idCargo) : null,
-      salario: salario ? Number(salario) : null,
+      salario: numeroMoeda(salario, null),
       logradouro: logradouro ? logradouro.trim().toUpperCase() : null,
       numero: numero ? numero.trim().toUpperCase() : null,
       complemento: complemento ? complemento.trim().toUpperCase() : null,
@@ -1056,6 +1065,11 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
       return;
     }
 
+    if (erroSiglaDdi(siglaPais, ddiPais)) {
+      setErroModalPais(erroSiglaDdi(siglaPais, ddiPais));
+      return;
+    }
+
     try {
       const url =
         modoModalPais === 'cadastro' && paisEdicao
@@ -1130,59 +1144,59 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
             {mensagem && <p role="status" style={mensagemStyle}>{mensagem}</p>}
             <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>Campos marcados com * são obrigatórios.</p>
 
-            <div style={gradeStyle}>
-              <Campo rotulo="Funcionário *" id="funcionario" maxLength={50} required maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="Funcionário *" id="funcionario" maxLength={50} maxCh={50} required maiusculas
                 value={funcionario} onChange={(e) => setFuncionario(e.target.value.toUpperCase())} />
-              <Campo rotulo="Apelido (opcional)" id="apelido" maxLength={50} maiusculas
+              <Campo rotulo="Apelido (opcional)" id="apelido" maxLength={50} maxCh={50} maiusculas
                 value={apelido} onChange={(e) => setApelido(e.target.value.toUpperCase())} />
-              <Seletor id="idCargo" rotulo="Cargo *" required value={idCargo} onChange={setIdCargo}
+              <Seletor id="idCargo" rotulo="Cargo *" required maxCh={30} value={idCargo} onChange={setIdCargo}
                 dados={cargos} obterId={chaveCargo} obterTexto={(r) => r.cargo}
                 acao={<Botao type="button" tamanho="pequeno" onClick={abrirModalCargo}>Consultar / cadastrar cargo</Botao>} />
             </div>
 
-            <div style={gradeStyle}>
-              <Campo rotulo="CPF *" id="cpf" inputMode="numeric" maxLength={11} required
+            <div className="linha-campos">
+              <Campo rotulo="CPF *" id="cpf" inputMode="numeric" maxLength={11} maxCh={14} required
                 erro={erroCpfCnpj(cpf, 'F')}
                 value={cpf} onChange={(e) => setCpf(limitarNumeros(e.target.value, 11))} />
-              <Campo rotulo="RG (opcional)" id="rg" maxLength={20} maiusculas
+              <Campo rotulo="RG (opcional)" id="rg" maxLength={20} maxCh={20} maiusculas
                 value={rg} onChange={(e) => setRg(e.target.value.toUpperCase())} />
-              <Campo rotulo="E-mail *" id="email" type="email" maxLength={50} required
+              <Campo rotulo="E-mail *" id="email" type="email" maxLength={50} maxCh={50} required
                 value={email} onChange={(e) => setEmail(e.target.value)} />
-              <Campo rotulo="Telefone *" id="telefone" inputMode="numeric" maxLength={15} required
+              <Campo rotulo="Telefone *" id="telefone" inputMode="numeric" maxLength={15} maxCh={15} required
                 value={telefone} onChange={(e) => setTelefone(limitarNumeros(e.target.value, 15))} />
             </div>
 
-            <div style={gradeStyle}>
-              <Campo rotulo="Data de nascimento (opcional)" id="dataNascimento" type="date" min="1900-01-01" max={hojeISO()}
+            <div className="linha-campos">
+              <Campo rotulo="Data de nascimento (opcional)" id="dataNascimento" type="date" maxCh={10} min="1900-01-01" max={`${Number(hojeISO().slice(0, 4)) - 14}${hojeISO().slice(4)}`}
                 value={dataNascimento} onChange={(e) => setDataNascimento(e.target.value)} />
-              <Campo rotulo="Data de admissão *" id="dataContratado" type="date" required
+              <Campo rotulo="Data de admissão *" id="dataContratado" type="date" maxCh={10} required
                 value={dataContratado} onChange={(e) => setDataContratado(e.target.value)} />
-              <Campo rotulo="Data de demissão (opcional)" id="dataDemitido" type="date" min={dataContratado || undefined}
+              <Campo rotulo="Data de demissão (opcional)" id="dataDemitido" type="date" maxCh={10} min={dataContratado || undefined}
                 value={dataDemitido} onChange={(e) => setDataDemitido(e.target.value)} />
-              <Campo rotulo="Salário *" id="salario" type="number" step="0.01" min="0" max="99999999.99" required
-                value={salario} onChange={(e) => setSalario(e.target.value)} />
+              <CampoMoeda rotulo="Salário *" id="salario" maxCh={13} nomeCampo="O salário" required
+                value={salario} onChange={setSalario} />
             </div>
 
-            <div style={gradeStyle}>
-              <Campo rotulo="Logradouro (opcional)" id="logradouro" maxLength={50} maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="Logradouro (opcional)" id="logradouro" maxLength={50} maxCh={50} maiusculas
                 value={logradouro} onChange={(e) => setLogradouro(e.target.value.toUpperCase())} />
-              <Campo rotulo="Número (opcional)" id="numero" maxLength={10} maiusculas
+              <Campo rotulo="Número (opcional)" id="numero" maxLength={10} maxCh={10} maiusculas
                 value={numero} onChange={(e) => setNumero(e.target.value.toUpperCase())} />
-              <Campo rotulo="Bairro (opcional)" id="bairro" maxLength={50} maiusculas
+              <Campo rotulo="Bairro (opcional)" id="bairro" maxLength={50} maxCh={50} maiusculas
                 value={bairro} onChange={(e) => setBairro(e.target.value.toUpperCase())} />
-              <Campo rotulo="CEP (opcional)" id="cep" inputMode="numeric" minLength={8} maxLength={8}
+              <Campo rotulo="CEP (opcional)" id="cep" inputMode="numeric" minLength={8} maxLength={8} maxCh={9}
                 value={cep} onChange={(e) => alterarCep(e.target.value)} />
               {avisoCep && (
-                <p role="status" style={{ gridColumn: '1 / -1', margin: 0, fontSize: 13, color: '#2563eb' }}>
+                <p role="status" className="linha-inteira" style={{ margin: 0, fontSize: 13, color: '#2563eb' }}>
                   {avisoCep}
                 </p>
               )}
             </div>
 
-            <div style={gradeStyle}>
-              <Campo rotulo="Complemento (opcional)" id="complemento" maxLength={50} maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="Complemento (opcional)" id="complemento" maxLength={50} maxCh={50} maiusculas
                 value={complemento} onChange={(e) => setComplemento(e.target.value.toUpperCase())} />
-              <Seletor id="idCidade" rotulo="Cidade *" required value={idCidade} onChange={setIdCidade}
+              <Seletor id="idCidade" rotulo="Cidade *" required maxCh={113} value={idCidade} onChange={setIdCidade}
                 dados={cidades} obterId={chaveCidade} obterTexto={(r) => `${r.cidade}${r.estado ? ` - ${r.estado}` : ''}`}
                 acao={<Botao type="button" tamanho="pequeno" onClick={abrirModalCidade}>Consultar / cadastrar cidade</Botao>} />
             </div>
@@ -1244,13 +1258,13 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
           }
         >
           <form onSubmit={salvarCidade} style={formularioStyle}>
-            <div style={gradeStyle}>
-              <Campo rotulo="Cidade *" id="cidade-nova-funcionario" maxLength={60} maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="Cidade *" id="cidade-nova-funcionario" maxLength={60} maxCh={60} maiusculas
                 value={novaCidade} onChange={(e) => setNovaCidade(e.target.value.toUpperCase())} />
-              <Campo rotulo="DDD *" id="ddd-cidade-funcionario" maxLength={3} inputMode="numeric"
+              <Campo rotulo="DDD *" id="ddd-cidade-funcionario" maxLength={3} maxCh={3} inputMode="numeric"
                 value={dddCidade} onChange={(e) => setDddCidade(e.target.value.replace(/\D/g, '').slice(0, 3))} />
             </div>
-            <Seletor id="estado-cidade-funcionario" rotulo="Estado *" value={idEstadoCidade}
+            <Seletor id="estado-cidade-funcionario" rotulo="Estado *" maxCh={118} value={idEstadoCidade}
               onChange={setIdEstadoCidade} dados={estados} obterId={chaveEstado}
               obterTexto={(r) => `${r.estado} - ${r.uf}${r.pais ? ` / ${r.pais}` : ''}`} />
             <div style={acoesStyle}>
@@ -1284,7 +1298,7 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
           }
         >
           <form onSubmit={salvarCargo} style={formularioStyle}>
-            <Campo rotulo="Cargo *" id="cargo-novo-funcionario" maxLength={60} maiusculas
+            <Campo rotulo="Cargo *" id="cargo-novo-funcionario" maxLength={60} maxCh={30} maiusculas
               value={cargoNovo} onChange={(e) => setCargoNovo(e.target.value.toUpperCase())} />
             <div style={acoesStyle}>
               <Botao type="submit">{cargoEdicao ? 'Atualizar cargo' : 'Salvar cargo'}</Botao>
@@ -1317,13 +1331,13 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
           }
         >
           <form onSubmit={salvarEstado} style={formularioStyle}>
-            <div style={gradeStyle}>
-              <Campo rotulo="Estado *" id="estado-novo-funcionario" maxLength={50} maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="Estado *" id="estado-novo-funcionario" maxLength={50} maxCh={50} maiusculas
                 value={novoEstado} onChange={(e) => setNovoEstado(e.target.value.toUpperCase())} />
-              <Campo rotulo="UF *" id="uf-estado-funcionario" maxLength={2} maiusculas
-                value={ufEstado} onChange={(e) => setUfEstado(e.target.value.toUpperCase())} />
+              <Campo rotulo="UF *" id="uf-estado-funcionario" maxLength={2} maxCh={2} maiusculas
+                value={ufEstado} onChange={(e) => setUfEstado(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
             </div>
-            <Seletor id="pais-estado-funcionario" rotulo="País *" value={idPaisEstado}
+            <Seletor id="pais-estado-funcionario" rotulo="País *" maxCh={66} value={idPaisEstado}
               onChange={setIdPaisEstado} dados={paises} obterId={chavePais}
               obterTexto={(r) => `${r.pais} - ${r.sigla}`} />
             <div style={acoesStyle}>
@@ -1358,16 +1372,16 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
           }
         >
           <form onSubmit={salvarPais} style={formularioStyle}>
-            <div style={gradeStyle}>
-              <Campo rotulo="País *" id="pais-novo-funcionario" maxLength={60} maiusculas
+            <div className="linha-campos">
+              <Campo rotulo="País *" id="pais-novo-funcionario" maxLength={60} maxCh={60} maiusculas
                 value={novoPais} onChange={(e) => setNovoPais(e.target.value.toUpperCase())} />
-              <Campo rotulo="Sigla *" id="sigla-pais-funcionario" maxLength={3} maiusculas
-                value={siglaPais} onChange={(e) => setSiglaPais(e.target.value.toUpperCase())} />
+              <Campo rotulo="Sigla *" id="sigla-pais-funcionario" maxLength={3} maxCh={3} maiusculas
+                value={siglaPais} onChange={(e) => setSiglaPais(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />
             </div>
-            <div style={gradeStyle}>
-              <Campo rotulo="DDI *" id="ddi-pais-funcionario" maxLength={5} inputMode="numeric"
+            <div className="linha-campos">
+              <Campo rotulo="DDI *" id="ddi-pais-funcionario" maxLength={5} maxCh={10} inputMode="numeric"
                 value={ddiPais} onChange={(e) => setDdiPais(e.target.value.replace(/[^\d+]/g, '').slice(0, 5))} />
-              <Campo rotulo="Moeda *" id="moeda-pais-funcionario" maxLength={40} maiusculas
+              <Campo rotulo="Moeda *" id="moeda-pais-funcionario" maxLength={40} maxCh={30} maiusculas
                 value={moedaPais} onChange={(e) => setMoedaPais(e.target.value.toUpperCase())} />
             </div>
             <div style={acoesStyle}>

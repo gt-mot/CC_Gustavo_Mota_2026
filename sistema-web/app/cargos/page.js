@@ -256,8 +256,8 @@ export default function CargosPage() {
             rotulo="Cargo"
             id="cargo"
             name="cargo"
-            largura="compacto"
             maxLength={30}
+            maxCh={30}
             required
             maiusculas
             value={cargo}

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { ErroValidacao, texto, uf as validarUf } from '@/lib/validacoes';
 
 export async function GET() {
   let conn;
@@ -46,14 +47,18 @@ export async function POST(request) {
       );
     }
 
+    // Mesmos limites do banco: estado VARCHAR(50), uf VARCHAR(2) só letras
+    const estadoOk = texto(estado, 'Estado', 50, { obrigatorio: true });
+    const ufOk = validarUf(uf);
+
     conn = await getConnection();
 
     await conn.execute(
       `INSERT INTO estados (estado, uf, id_pais, usuario)
        VALUES (?, ?, ?, ?)`,
       [
-        estado.trim().toUpperCase(),
-        uf.trim().toUpperCase(),
+        estadoOk,
+        ufOk,
         Number(id_pais),
         usuario ? usuario.trim().toUpperCase() : 'ADMIN',
       ]
@@ -64,6 +69,10 @@ export async function POST(request) {
       { status: 201 }
     );
   } catch (error) {
+    if (error instanceof ErroValidacao) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+
     console.error('Erro ao cadastrar estado:', error);
 
     if (error.code === 'ER_DUP_ENTRY') {

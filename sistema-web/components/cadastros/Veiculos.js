@@ -6,7 +6,7 @@ import Campo from '@/components/ui/Campo';
 import Selecao from '@/components/ui/Selecao';
 import CampoComConsulta from '@/components/ui/CampoComConsulta';
 import PainelCadastro from '@/components/ui/PainelCadastro';
-import { FormularioCadastro, ConsultaCadastro, Grade, Coluna } from '@/components/ui/FormularioCadastro';
+import { FormularioCadastro, ConsultaCadastro } from '@/components/ui/FormularioCadastro';
 import { useCadastro, useOpcoes, colunasAuditoria } from '@/lib/useCadastro';
 
 const colunas = [
@@ -89,36 +89,36 @@ export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {})
           titulo={idEdicao ? 'Editar veículo' : 'Novo veículo'}
           erro={erro} onSubmit={salvar} onCancelar={embutido ? onCancelar : () => setAberto(false)}
         >
-          <Grade>
-            <Coluna largura="2 1 240px">
-              <Campo rotulo="Veículo (descrição) *" id="veiculo" maxLength={30} required maiusculas
+          <div className="linha-campos">
+            <div>
+              <Campo rotulo="Veículo (descrição) *" id="veiculo" maxLength={30} maxCh={30} required maiusculas
                 value={form.veiculo} onChange={(e) => definir('veiculo', e.target.value.toUpperCase())} />
-            </Coluna>
-            <Coluna largura="1 1 150px">
+            </div>
+            <div>
               <Campo
                 rotulo={`Placa * ${form.placa.length === 7 ? (mercosul ? '(Mercosul)' : '(antiga)') : ''}`}
-                id="placa" maxLength={7} required maiusculas placeholder="ABC1D23"
+                id="placa" maxLength={7} maxCh={8} required maiusculas placeholder="ABC1D23"
                 value={form.placa}
                 onChange={(e) => definir('placa', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-            </Coluna>
-            <Coluna largura="1 1 150px">
-              <Selecao rotulo="UF da placa *" id="estado" required
+            </div>
+            <div>
+              <Selecao rotulo="UF da placa *" id="estado" required maxCh={55}
                 value={form.id_estado} onChange={(e) => definir('id_estado', e.target.value)}
                 opcoes={estados.lista.map((e) => ({ valor: e.id, rotulo: `${e.uf} - ${e.estado}` }))} />
-            </Coluna>
-            <Coluna>
-              <Campo rotulo="Código ANTT (RNTRC) *" id="antt" maxLength={20} required maiusculas
+            </div>
+            <div>
+              <Campo rotulo="Código ANTT (RNTRC) *" id="antt" maxLength={20} maxCh={20} required maiusculas
                 value={form.codigo_antt} onChange={(e) => definir('codigo_antt', e.target.value.toUpperCase())} />
-            </Coluna>
-            <Coluna largura="2 1 280px">
-              <Selecao rotulo="Transportadora" id="transportador"
+            </div>
+            <div>
+              <Selecao rotulo="Transportadora" id="transportador" maxCh={50}
                 textoVazio="FROTA PRÓPRIA (SEM TRANSPORTADORA)"
                 value={form.id_transportador} onChange={(e) => definir('id_transportador', e.target.value)}
                 opcoes={transportadores.lista.map((t) => ({ valor: t.id, rotulo: t.transportador }))} />
-            </Coluna>
-            <Coluna largura="2 1 280px">
+            </div>
+            <div>
               <CampoComConsulta
-                rotulo="Modelo *" id="modelo" required
+                rotulo="Modelo *" id="modelo" required maxCh={53}
                 value={form.id_modelo}
                 onChange={(v) => definir('id_modelo', v)}
                 opcoes={modelos.lista}
@@ -135,6 +135,7 @@ export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {})
                       obterRotulo: (m) => m.marca,
                       nome: 'marca',
                       titulo: 'Marca',
+                      maxCh: 20,
                       endpoint: '/api/marcas_veiculo',
                       campos: [{ nome: 'marca', rotulo: 'Marca *', max: 20 }],
                       recarregar: async () => {
@@ -146,8 +147,8 @@ export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {})
                 ]}
                 recarregar={modelos.recarregar}
               />
-            </Coluna>
-          </Grade>
+            </div>
+          </div>
         </FormularioCadastro>
       ) : (
         <ConsultaCadastro

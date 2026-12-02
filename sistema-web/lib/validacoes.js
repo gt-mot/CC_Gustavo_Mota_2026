@@ -153,3 +153,52 @@ export function site(valor) {
   if (erro) throw new ErroValidacao(erro);
   return t;
 }
+
+// UF: exatamente 2 letras (estados.uf é VARCHAR(2))
+export function uf(valor) {
+  const t = String(valor ?? '').trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(t)) throw new ErroValidacao('A UF deve ter 2 letras.');
+  return t;
+}
+
+// Telefone com DDD: 10 ou 11 números (telas e APIs). Vazio só é aceito se não for obrigatório.
+export function erroTelefone(valor, obrigatorio = true) {
+  const numero = somenteDigitos(valor);
+  if (!numero) return obrigatorio ? 'Informe o telefone.' : '';
+  return numero.length === 10 || numero.length === 11
+    ? ''
+    : 'O telefone deve ter 10 ou 11 números, com DDD.';
+}
+
+// CNPJ digitado na tela: letras e números (formato alfanumérico), até 14;
+// os 2 últimos são os dígitos verificadores e só aceitam números.
+export function limitarCnpj(valor) {
+  const c = normalizarCnpj(valor);
+  return (c.slice(0, 12) + c.slice(12).replace(/\D/g, '')).slice(0, 14);
+}
+
+// Tamanhos máximos iguais aos do banco: erroTamanhos([valor, 'Campo', max], ...)
+export function erroTamanhos(...lista) {
+  for (const [valor, campo, max] of lista) {
+    if (valor != null && String(valor).trim().length > max) {
+      return `O campo ${campo} deve ter no máximo ${max} caracteres.`;
+    }
+  }
+  return '';
+}
+
+// País: sigla com 2 ou 3 letras; DDI só números, com "+" opcional no início (mesma regra da API)
+export function erroSiglaDdi(sigla, ddi) {
+  if (!/^[A-Z]{2,3}$/.test(String(sigla ?? '').trim().toUpperCase())) return 'A sigla deve ter 2 ou 3 letras.';
+  if (!/^\+?\d{1,4}$/.test(String(ddi ?? '').trim())) return 'O DDI deve conter apenas números (ex.: 55 ou +55).';
+  return '';
+}
+
+// Idade mínima na data de hoje (fuso de São Paulo). Vazio é aceito (data opcional).
+export function erroIdadeMinima(valor, anos, campo = 'A data de nascimento') {
+  if (!valor) return '';
+  const nascimento = String(valor).slice(0, 10);
+  const hoje = hojeISO();
+  const limite = `${Number(hoje.slice(0, 4)) - anos}${hoje.slice(4)}`;
+  return nascimento > limite ? `${campo} indica menos de ${anos} anos. A idade mínima é ${anos} anos.` : '';
+}

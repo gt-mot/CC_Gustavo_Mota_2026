@@ -3,8 +3,10 @@
 import { useEffect, useState } from 'react';
 import Botao from '@/components/ui/Botao';
 import Campo from '@/components/ui/Campo';
+import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
+import { MAX_DIAS, MAX_PARCELAS } from '@/lib/condicao-pagamento';
 
 const selectStyle = {
   padding: '6px 8px',
@@ -518,6 +520,7 @@ export default function CondicaoPagamento({
 
   function adicionarParcela() {
     setParcelas((anteriores) => {
+      if (anteriores.length >= MAX_PARCELAS) return anteriores;
       const proximoNumero =
         anteriores.length > 0
           ? Number(
@@ -561,6 +564,35 @@ export default function CondicaoPagamento({
       return;
     }
 
+    // Limites: até 99 parcelas, dias de 0 a 999, percentual entre 0 e 100
+    if (parcelas.length > MAX_PARCELAS) {
+      setErro(`Limite de ${MAX_PARCELAS} parcelas.`);
+      return;
+    }
+
+    if (numParcelas !== '' && (Number(numParcelas) < 1 || Number(numParcelas) > MAX_PARCELAS)) {
+      setErro(`O número de parcelas deve ficar entre 1 e ${MAX_PARCELAS}.`);
+      return;
+    }
+
+    for (const parcela of parcelas) {
+      const n = Number(parcela.numero_parcela);
+      const dias = Number(parcela.dias_vencimento || 0);
+      const perc = Number(parcela.percentual || 0);
+      if (!Number.isInteger(n) || n < 1 || n > MAX_PARCELAS) {
+        setErro(`O número da parcela deve ficar entre 1 e ${MAX_PARCELAS}.`);
+        return;
+      }
+      if (!Number.isInteger(dias) || dias < 0 || dias > MAX_DIAS) {
+        setErro(`Parcela ${n}: os dias devem ser um número inteiro entre 0 e ${MAX_DIAS}.`);
+        return;
+      }
+      if (!Number.isFinite(perc) || perc < 0 || perc > 100) {
+        setErro(`Parcela ${n}: o percentual deve ficar entre 0 e 100.`);
+        return;
+      }
+    }
+
     const totalCalculado = parcelas.reduce(
       (soma, parcela) => soma + Number(parcela.percentual || 0),
       0
@@ -587,7 +619,7 @@ export default function CondicaoPagamento({
       [multa, 'A multa'],
       [desconto, 'O desconto'],
     ]) {
-      const numero = Number(valor || 0);
+      const numero = numeroMoeda(valor);
       if (!Number.isFinite(numero) || numero < 0 || numero > 100) {
         setErro(`${nome} deve ficar entre 0% e 100%.`);
         return;
@@ -598,9 +630,9 @@ export default function CondicaoPagamento({
     const payload = {
       cond_pagamento: condPagamento.trim().toUpperCase(),
       num_parcelas: parcelas.length,
-      taxa_juros: Number(taxaJuros || 0),
-      multa: Number(multa || 0),
-      desconto: Number(desconto || 0),
+      taxa_juros: numeroMoeda(taxaJuros),
+      multa: numeroMoeda(multa),
+      desconto: numeroMoeda(desconto),
       ativo,
       usuario: usuarioPadrao,
       parcelas: parcelas.map((parcela) => ({
@@ -787,7 +819,9 @@ export default function CondicaoPagamento({
           id={`numero-parcela-${registro.indice}`}
           aria-label={`Número da parcela na linha ${registro.indice + 1}`}
           type="number"
+          maxCh={3}
           min={1}
+          max={MAX_PARCELAS}
           value={registro.numero_parcela}
           onChange={(e) =>
             atualizarParcela(
@@ -807,7 +841,9 @@ export default function CondicaoPagamento({
           id={`dias-parcela-${registro.indice}`}
           aria-label={`Dias da parcela na linha ${registro.indice + 1}`}
           type="number"
+          maxCh={4}
           min={0}
+          max={MAX_DIAS}
           value={registro.dias_vencimento}
           onChange={(e) =>
             atualizarParcela(
@@ -827,7 +863,9 @@ export default function CondicaoPagamento({
           id={`percentual-parcela-${registro.indice}`}
           aria-label={`Percentual da parcela na linha ${registro.indice + 1}`}
           type="number"
+          maxCh={6}
           min={0}
+          max={100}
           step="0.01"
           value={registro.percentual}
           onChange={(e) =>
@@ -844,12 +882,14 @@ export default function CondicaoPagamento({
       id: 'id_forma_pagamento',
       titulo: 'Forma de pagamento',
       renderizar: (registro) => (
+        // lista de formas: até 50 caracteres + seta
         <div
+          className="campo-ch campo-ch-maiusculas campo-ch-icone"
           style={{
+            '--max-ch': 50,
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
-            minWidth: 180,
           }}
         >
           <select
@@ -1012,19 +1052,13 @@ export default function CondicaoPagamento({
               </p>
             )}
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '14px 18px',
-                marginBottom: 18,
-              }}
-            >
-              <div style={{ flex: '2.5 1 260px', minWidth: 0 }}>
+            <div className="linha-campos" style={{ marginBottom: 18 }}>
+              <div>
                 <Campo
                   rotulo="Condição de pagamento"
                   id="condPagamento"
                   maxLength={50}
+                  maxCh={50}
                   required
                   maiusculas
                   value={condPagamento}
@@ -1034,60 +1068,52 @@ export default function CondicaoPagamento({
                 />
               </div>
 
-              <div style={{ flex: '1 1 120px', minWidth: 0 }}>
-                <Campo
+              <div>
+                <CampoMoeda
                   rotulo="Multa (%)"
                   id="multa"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
+                  maxCh={6}
+                  nomeCampo="A multa"
+                  maximo={100}
                   value={multa}
-                  onChange={(e) => setMulta(e.target.value)}
+                  onChange={setMulta}
                 />
               </div>
 
-              <div style={{ flex: '1 1 120px', minWidth: 0 }}>
-                <Campo
+              <div>
+                <CampoMoeda
                   rotulo="Juros (%)"
                   id="taxaJuros"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
+                  maxCh={6}
+                  nomeCampo="A taxa de juros"
+                  maximo={100}
                   value={taxaJuros}
-                  onChange={(e) => setTaxaJuros(e.target.value)}
+                  onChange={setTaxaJuros}
                 />
               </div>
 
-              <div style={{ flex: '1 1 120px', minWidth: 0 }}>
-                <Campo
+              <div>
+                <CampoMoeda
                   rotulo="Desconto (%)"
                   id="desconto"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
+                  maxCh={6}
+                  nomeCampo="O desconto"
+                  maximo={100}
                   value={desconto}
-                  onChange={(e) => setDesconto(e.target.value)}
+                  onChange={setDesconto}
                 />
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '14px 18px',
-                marginBottom: 18,
-              }}
-            >
-              <div style={{ width: 240, maxWidth: '100%' }}>
+            <div className="linha-campos" style={{ marginBottom: 18 }}>
+              <div>
                 <Campo
                   rotulo="Número de parcelas"
                   id="numParcelas"
                   type="number"
+                  maxCh={3}
                   min={1}
+                  max={MAX_PARCELAS}
                   value={numParcelas}
                   onChange={(e) => setNumParcelas(e.target.value)}
                 />
@@ -1095,11 +1121,8 @@ export default function CondicaoPagamento({
 
               {modo === 'editar' && (
                 <div
-                  style={{
-                    ...fieldStyle,
-                    width: 180,
-                    maxWidth: '100%',
-                  }}
+                  className="campo-ch campo-ch-icone"
+                  style={{ ...fieldStyle, '--max-ch': 3 }}
                 >
                   <label htmlFor="ativo" style={labelStyle}>
                     Ativo
@@ -1288,7 +1311,12 @@ export default function CondicaoPagamento({
             role="dialog"
             aria-modal="true"
             aria-labelledby="titulo-modal-forma"
-            style={modalBoxStyle}
+            // no cadastro encolhe para o tamanho dos campos; na consulta fica largo por causa da tabela
+            style={
+              modoModalForma === 'cadastro'
+                ? { ...modalBoxStyle, width: 'auto', minWidth: 'min(100%, 420px)' }
+                : modalBoxStyle
+            }
           >
             <div
               style={{
@@ -1477,6 +1505,7 @@ export default function CondicaoPagamento({
                   rotulo="Forma de pagamento *"
                   id="forma-pagamento-modal"
                   maxLength={50}
+                  maxCh={50}
                   maiusculas
                   value={formaNova}
                   onChange={(e) =>
@@ -1485,7 +1514,10 @@ export default function CondicaoPagamento({
                 />
 
                 {formaEdicaoModal && (
-                  <div style={fieldStyle}>
+                  <div
+                    className="campo-ch campo-ch-icone"
+                    style={{ ...fieldStyle, '--max-ch': 3 }}
+                  >
                     <label
                       htmlFor="ativo-forma-modal"
                       style={labelStyle}

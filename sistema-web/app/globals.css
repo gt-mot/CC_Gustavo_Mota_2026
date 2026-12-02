@@ -386,3 +386,117 @@ tbody tr:nth-child(even) {
 tbody tr:hover {
   background: #e5e7eb;
 }
+/* =====================================================================
+   Largura dos campos proporcional ao máximo de caracteres
+   Uso: <Campo maxCh={9} />  (ou className="campo-ch" style={{ '--max-ch': 9 }})
+   largura = máx. caracteres em "ch" + espaço interno (padding, borda, ícones)
+   ===================================================================== */
+.campo-ch {
+  --ch-fator: 1;      /* 1.1 em campos em MAIÚSCULAS (letra mais larga que 1ch) */
+  --ch-extra: 2rem;   /* padding + borda; 3rem quando há ícone (data, número, seta da lista) */
+  font-size: 14px;    /* mesma fonte do campo: o "ch" é medido nela */
+  width: calc(max(var(--max-ch), 6) * var(--ch-fator) * 1ch + var(--ch-extra));
+  max-width: 100%;
+  /* nunca mais estreito que o rótulo (div.campo-ch abaixo): o max-content é só o do <label> (sem quebra),
+     porque os demais filhos não contam (width 0) e depois ocupam toda a largura (min-width 100%) */
+}
+
+/* div.campo-ch: precisa vencer o min-width 0 de .linha-campos > * e .grade > * */
+div.campo-ch { min-width: max-content; }
+
+.campo-ch > label { white-space: nowrap; }
+
+.campo-ch > :not(label) {
+  width: 0 !important;      /* !important: vence o width 100% inline dos <select> */
+  min-width: 100% !important;
+  box-sizing: border-box;
+}
+
+.campo-ch-maiusculas { --ch-fator: 1.1; }
+.campo-ch-icone { --ch-extra: 3rem; }
+
+/* Linha de campos: cada um com a sua largura, os curtos ficam lado a lado */
+.linha-campos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 18px;
+}
+
+.linha-campos > * {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.linha-campos > .linha-inteira {
+  flex-basis: 100%;
+}
+
+@media (max-width: 767px) {
+  .campo-ch { width: 100%; }
+  div.campo-ch { min-width: 0; }
+  .campo-ch > label { white-space: normal; }
+  .linha-campos > * { flex-basis: 100%; }
+}
+
+/* =====================================================================
+   Formulário simétrico: grade de 12 colunas
+   Uso: <div className="form-grade"> com cada campo em <div className="c-N"> (N = colunas)
+   As colunas de cada linha somam 12, então as bordas dos campos coincidem entre as linhas.
+   As trilhas são 1fr com mínimo automático: a coluna nunca fica menor que o rótulo (sem quebra).
+   ===================================================================== */
+:root { --altura-campo: 36px; }
+
+.form-grade {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.form-grade > .c-1 { grid-column: span 1; }
+.form-grade > .c-2 { grid-column: span 2; }
+.form-grade > .c-3 { grid-column: span 3; }
+.form-grade > .c-4 { grid-column: span 4; }
+.form-grade > .c-5 { grid-column: span 5; }
+.form-grade > .c-6 { grid-column: span 6; }
+.form-grade > .c-7 { grid-column: span 7; }
+.form-grade > .c-8 { grid-column: span 8; }
+.form-grade > .c-9 { grid-column: span 9; }
+.form-grade > .c-10 { grid-column: span 10; }
+.form-grade > .c-11 { grid-column: span 11; }
+.form-grade > .c-12 { grid-column: 1 / -1; }
+
+/* Na grade, o campo ocupa toda a sua coluna (a largura em ch não vale aqui) */
+.form-grade .campo-ch { width: 100%; }
+
+/* Mesma altura para input, select e date */
+.form-grade input:not([type='checkbox']):not([type='radio']):not([type='file']),
+.form-grade select {
+  box-sizing: border-box;
+  height: var(--altura-campo);
+}
+
+/* Campo + botão na mesma linha (ex.: Cidade + "Consultar / cadastrar cidade") */
+.campo-com-botao {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.campo-com-botao > select,
+.campo-com-botao > input { flex: 1 1 auto; min-width: 0; width: auto !important; }
+.campo-com-botao > button { flex: 0 0 auto; height: var(--altura-campo); white-space: nowrap; }
+
+/* Aviso que ocupa a linha inteira dentro da grade */
+.form-grade > .linha-inteira { grid-column: 1 / -1; }
+
+.aviso-obrigatorios { margin: 0; font-size: 13px; color: #6b7280; }
+
+@media (max-width: 767px) {
+  .form-grade { grid-template-columns: 1fr; }
+  .form-grade > [class*='c-'] { grid-column: 1 / -1; }
+  .campo-com-botao { flex-wrap: wrap; }
+  .campo-com-botao > select, .campo-com-botao > input { flex-basis: 100%; }
+  .campo-com-botao > button { flex-basis: 100%; height: auto; min-height: var(--altura-campo); white-space: normal; }
+}

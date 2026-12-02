@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Botao from '@/components/ui/Botao';
-import Campo from '@/components/ui/Campo';
+import Campo, { larguraCh } from '@/components/ui/Campo';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
 
@@ -14,8 +14,7 @@ import {
   validarDatas,
   moeda,
   MODALIDADES_FRETE,
-  freteExigeTransportadora,
-  freteProprio,
+  modalidadeExibida,
   problemaTransporte,
 } from '@/lib/compras-regras';
 
@@ -120,9 +119,11 @@ async function requisicao(url, opcoes) {
   return data;
 }
 
-function GrupoCampo({ id, rotulo, children }) {
+function GrupoCampo({ id, rotulo, children, maxCh, className = '' }) {
+  // maxCh = maior opção da lista (+ seta)
+  const tamanho = larguraCh(maxCh, { icone: true });
   return (
-    <div className={s.campo}>
+    <div className={`${s.campo} ${tamanho.className} ${className}`} style={tamanho.style}>
       <label htmlFor={id}>{rotulo}</label>
       {children}
     </div>
@@ -231,8 +232,6 @@ export default function ComprasPage() {
   const hoje = hojeBrasil();
   const bloqueado = Boolean(salva) || ocupado;
   const semFrete = dados.modalidade_frete === 'SEM_FRETE';
-  const exigeTransportadora = freteExigeTransportadora(dados.modalidade_frete);
-  const transporteProprio = freteProprio(dados.modalidade_frete);
   // Data incompleta/inválida digitada (o navegador devolve '' nesse caso):
   // marcada ao sair do campo e desmarcada assim que o usuário mexe nele
   const [datasIncompletas, setDatasIncompletas] = useState({
@@ -401,10 +400,13 @@ export default function ComprasPage() {
       setDatasIncompletas((atual) => ({ ...atual, [name]: false }));
     }
 
+    // Modelo e número da nota aceitam só números
+    const valor = name === 'modelo_nota' || name === 'numero_nota' ? value.replace(/\D/g, '') : value;
+
     setDados((anterior) => {
       const novo = {
         ...anterior,
-        [name]: value,
+        [name]: valor,
       };
 
       // Se a emissão for apagada ou ficar depois da chegada, limpa a chegada
@@ -429,27 +431,14 @@ export default function ComprasPage() {
       setVeiculo(null);
     }
 
-    // Transporte próprio: sem transportadora e só veículo da frota própria
-    if (name === 'modalidade_frete' && freteProprio(value)) {
-      setTransportador(null);
-      setVeiculo((atual) => (atual && atual.id_transportador != null ? null : atual));
-    }
-
-    // CIF/FOB/TERCEIROS: veículo da frota própria não serve
-    if (name === 'modalidade_frete' && freteExigeTransportadora(value)) {
-      setVeiculo((atual) => (atual && atual.id_transportador == null ? null : atual));
-    }
-
     setErro('');
     setMensagem('');
   }
 
-  // Veículos da transportadora selecionada, ou da frota própria no transporte próprio
+  // Veículos: só os da transportadora selecionada
   function filtroVeiculos(tipo) {
-    if (tipo !== 'veiculos') return '';
-    if (transportador) return String(transportador.id);
-    if (transporteProprio) return 'proprio';
-    return '';
+    if (tipo !== 'veiculos' || !transportador) return '';
+    return String(transportador.id);
   }
 
   async function buscar(tipo, valor = '') {
@@ -626,6 +615,13 @@ export default function ComprasPage() {
         transportador: transportador?.id ?? null,
         veiculo: veiculo?.id ?? null,
         donoVeiculo: veiculo ? (veiculo.id_transportador ?? null) : undefined,
+        frete: (() => {
+          try {
+            return moeda(dados.valor_frete || '0', 'Frete');
+          } catch {
+            return undefined; // valor inválido: a mensagem vem do cálculo dos totais
+          }
+        })(),
       });
 
   // Aparece ao escolher um produto que já está na lista e some ao trocar o produto ou remover o item
@@ -782,6 +778,7 @@ export default function ComprasPage() {
       setDados({
         ...inicial(),
         ...compra,
+        modalidade_frete: modalidadeExibida(compra.modalidade_frete),
         base_vencimento: compra.base_vencimento || '',
       });
 
@@ -878,6 +875,14 @@ export default function ComprasPage() {
         throw new Error(
           'Preencha modelo, série, número da nota e fornecedor.'
         );
+      }
+
+      if (!/^\d+$/.test(String(dados.modelo_nota).trim())) {
+        throw new Error('O modelo da nota deve conter apenas números.');
+      }
+
+      if (!/^\d+$/.test(String(dados.numero_nota).trim())) {
+        throw new Error('O número da nota deve conter apenas números.');
       }
 
       if (notaDuplicada) {
@@ -986,13 +991,19 @@ export default function ComprasPage() {
     }
   }
 
-  function seletor(rotulo, registro, tipo, limpar, travado = bloqueado) {
+  function seletor(rotulo, registro, tipo, limpar, travado = bloqueado, compacto = false) {
     const id = `seletor-${tipo}`;
+    // texto exibido "ID - NOME": 6 + 3 + nome (veículo: "VEICULO - PLACA" = 41)
+    const tamanho = larguraCh(tipo === 'veiculos' ? 50 : 59, { maiusculas: true });
+    // compacto: o campo divide a linha com os vizinhos e encolhe para caber
+    const caixa = compacto
+      ? { className: s.seletorCaixa, style: undefined }
+      : { className: tamanho.className, style: { ...tamanho.style, flex: '0 1 auto' } };
 
     return (
-      <GrupoCampo id={id} rotulo={rotulo}>
+      <GrupoCampo id={id} rotulo={rotulo} className={compacto ? s.seletorCompacto : ''}>
         <div className={s.buscaCampo}>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div className={caixa.className} style={caixa.style}>
             <Campo
               id={id}
               aria-label={rotulo}
@@ -1301,10 +1312,11 @@ export default function ComprasPage() {
               <div className={s.grade}>
                 <Campo
                   rotulo="Modelo da nota *"
-                  id="modelo_nota"
+                  id="modelo_nota" maxCh={2}
                   aria-label="Modelo da nota"
                   name="modelo_nota"
                   maxLength={2}
+                  inputMode="numeric"
                   value={dados.modelo_nota}
                   onChange={alterar}
                   required
@@ -1313,7 +1325,7 @@ export default function ComprasPage() {
 
                 <Campo
                   rotulo="Série *"
-                  id="serie_nota"
+                  id="serie_nota" maxCh={3}
                   aria-label="Série"
                   name="serie_nota"
                   maxLength={3}
@@ -1325,10 +1337,11 @@ export default function ComprasPage() {
 
                 <Campo
                   rotulo="Número da nota *"
-                  id="numero_nota"
+                  id="numero_nota" maxCh={20}
                   aria-label="Número da nota"
                   name="numero_nota"
                   maxLength={20}
+                  inputMode="numeric"
                   value={dados.numero_nota}
                   onChange={alterar}
                   required
@@ -1359,7 +1372,7 @@ export default function ComprasPage() {
               <div className={s.grade}>
                 <Campo
                   rotulo="Data de emissão *"
-                  id="data_emissao"
+                  id="data_emissao" maxCh={10}
                   aria-label="Data de emissão"
                   type="date"
                   name="data_emissao"
@@ -1375,7 +1388,7 @@ export default function ComprasPage() {
 
                 <Campo
                   rotulo="Data de chegada *"
-                  id="data_entrada"
+                  id="data_entrada" maxCh={10}
                   aria-label="Data de chegada"
                   type="date"
                   name="data_entrada"
@@ -1447,7 +1460,7 @@ export default function ComprasPage() {
                   >
                     <Campo
                       rotulo="Quantidade"
-                      id="quantidade-item"
+                      id="quantidade-item" maxCh={13}
                       aria-label="Quantidade"
                       type="number"
                       min="0.01"
@@ -1460,7 +1473,7 @@ export default function ComprasPage() {
 
                     <Campo
                       rotulo="Valor unitário (R$)"
-                      id="valor-unitario-item"
+                      id="valor-unitario-item" maxCh={16}
                       aria-label="Valor unitário"
                       type="number"
                       min="0.01"
@@ -1473,7 +1486,7 @@ export default function ComprasPage() {
 
                     <Campo
                       rotulo="Desconto do item (R$)"
-                      id="desconto-item"
+                      id="desconto-item" maxCh={16}
                       aria-label="Desconto do item"
                       type="number"
                       min="0"
@@ -1484,7 +1497,7 @@ export default function ComprasPage() {
                       disabled={bloqueado}
                     />
 
-                    <div className={s.acoes}>
+                    <div className={s.acoes} style={{ alignSelf: 'flex-end' }}>
                       <Botao
                         type="button"
                         disabled={bloqueado}
@@ -1539,10 +1552,11 @@ export default function ComprasPage() {
             </Secao>
 
             <Secao titulo="Transporte">
-              <div className={s.grade}>
+              <div className={`${s.grade} ${s.linhaTransporte}`}>
                 <GrupoCampo
                   id="modalidade_frete"
                   rotulo="Modalidade de frete"
+                  maxCh={22}
                 >
                   <select
                     id="modalidade_frete"
@@ -1559,14 +1573,15 @@ export default function ComprasPage() {
                 </GrupoCampo>
 
                 {seletor(
-                  exigeTransportadora ? 'Transportadora *' : 'Transportadora',
+                  semFrete ? 'Transportadora' : 'Transportadora *',
                   transportador,
                   'transportadores',
                   () => {
                     setTransportador(null);
                     setVeiculo(null);
                   },
-                  bloqueado || semFrete || transporteProprio
+                  bloqueado || semFrete,
+                  true
                 )}
 
                 {seletor(
@@ -1574,7 +1589,8 @@ export default function ComprasPage() {
                   veiculo,
                   'veiculos',
                   () => setVeiculo(null),
-                  bloqueado || semFrete || (exigeTransportadora && !transportador)
+                  bloqueado || semFrete || !transportador,
+                  true
                 )}
               </div>
 
@@ -1586,9 +1602,7 @@ export default function ComprasPage() {
 
               {!salva && !erroTransporte && !semFrete && (
                 <p className={s.ajuda}>
-                  {transporteProprio
-                    ? 'Transporte próprio: sem transportadora; o veículo (opcional) é da frota própria.'
-                    : 'A consulta de veículos mostra só os veículos da transportadora selecionada.'}
+                  A consulta de veículos mostra só os veículos da transportadora selecionada.
                 </p>
               )}
             </Secao>
@@ -1597,7 +1611,7 @@ export default function ComprasPage() {
               <div className={s.grade}>
                 <Campo
                   rotulo="Total dos produtos"
-                  id="total-produtos"
+                  id="total-produtos" maxCh={16}
                   aria-label="Total dos produtos"
                   readOnly
                   value={dinheiro(totalProdutos)}
@@ -1605,7 +1619,7 @@ export default function ComprasPage() {
 
                 <Campo
                   rotulo="Desconto (soma dos itens)"
-                  id="desconto-itens"
+                  id="desconto-itens" maxCh={16}
                   aria-label="Desconto dos itens"
                   readOnly
                   value={dinheiro(descontoItens)}
@@ -1619,7 +1633,7 @@ export default function ComprasPage() {
                   <Campo
                     key={chave}
                     rotulo={`${rotulo} (R$)`}
-                    id={chave}
+                    id={chave} maxCh={16}
                     aria-label={rotulo}
                     type="number"
                     name={chave}
@@ -1634,7 +1648,7 @@ export default function ComprasPage() {
 
                 <Campo
                   rotulo="Total da nota"
-                  id="total-nota"
+                  id="total-nota" maxCh={24}
                   aria-label="Total da nota"
                   className={s.total}
                   readOnly
@@ -1653,7 +1667,7 @@ export default function ComprasPage() {
               <div className={s.grade}>
                 <Campo
                   rotulo="Condição cadastrada no fornecedor"
-                  id="condicao-fornecedor"
+                  id="condicao-fornecedor" maxCh={59}
                   aria-label="Condição de pagamento"
                   readOnly
                   value={nome(condicao)}
@@ -1662,6 +1676,7 @@ export default function ComprasPage() {
                 <GrupoCampo
                   id="base_vencimento"
                   rotulo="Calcular vencimentos a partir de"
+                  maxCh={15}
                 >
                   <select
                     id="base_vencimento"

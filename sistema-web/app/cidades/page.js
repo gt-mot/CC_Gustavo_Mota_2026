@@ -357,23 +357,15 @@ export default function CidadesPage() {
           </p>
 
           <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '14px 18px',
-            }}
+            className="linha-campos"
           >
-            <div
-              style={{
-                flex: '2 1 260px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="Cidade *"
                 id="cidade"
                 name="cidade"
                 maxLength={60}
+                maxCh={60}
                 required
                 aria-required="true"
                 maiusculas
@@ -384,17 +376,13 @@ export default function CidadesPage() {
               />
             </div>
 
-            <div
-              style={{
-                flex: '1 1 120px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="DDD *"
                 id="ddd"
                 name="ddd"
                 maxLength={3}
+                maxCh={3}
                 inputMode="numeric"
                 required
                 aria-required="true"
@@ -405,10 +393,11 @@ export default function CidadesPage() {
               />
             </div>
 
+            {/* lista: largura pela maior opção ("ESTADO - UF" = 50 + 3 + 2) + seta */}
             <div
+              className="campo-ch campo-ch-maiusculas campo-ch-icone"
               style={{
-                flex: '2 1 260px',
-                minWidth: 0,
+                '--max-ch': 55,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 4,

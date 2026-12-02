@@ -67,7 +67,7 @@ export default function RootLayout({
               </div>
 
               <div className="logo-text">
-                <span className="logo-title">sistema_web</span>
+                <span className="logo-title">Sistema</span>
                 <span className="logo-subtitle">
                   Painel administrativo
                 </span>

@@ -21,6 +21,7 @@ export async function GET(request) {
         p.peso_liquido,
         p.preco_venda,
         p.preco_compra,
+        p.custo_medio,
         p.saldo,
         p.id_marca,
         p.id_categoria,
@@ -70,13 +71,13 @@ export async function POST(request) {
   try {
     const body = await request.json();
 
-    const produto = body?.produto?.trim().toUpperCase();
-    const unidade = body?.unidade?.trim().toUpperCase();
+    const produto = String(body?.produto ?? '').trim().toUpperCase();
+    const unidade = String(body?.unidade ?? '').trim().toUpperCase();
     const peso_bruto = body?.peso_bruto !== undefined ? Number(body.peso_bruto) : null;
     const peso_liquido = body?.peso_liquido !== undefined ? Number(body.peso_liquido) : null;
     const preco_venda = body?.preco_venda !== undefined ? Number(body.preco_venda) : null;
-    const preco_compra = body?.preco_compra !== undefined ? Number(body.preco_compra) : 0;
-    const saldo = body?.saldo !== undefined ? Number(body.saldo) : null;
+    // Saldo, preço de compra e custo médio NÃO vêm da tela: o produto nasce zerado
+    // e esses valores só mudam pelas compras (e vendas) — ver lib/estoque.js
     const id_marca = body?.id_marca ? Number(body.id_marca) : null;
     const id_categoria = body?.id_categoria ? Number(body.id_categoria) : null;
     const usuario = body?.usuario?.trim().toUpperCase() || null;
@@ -87,14 +88,13 @@ export async function POST(request) {
       peso_bruto === null ||
       peso_liquido === null ||
       preco_venda === null ||
-      saldo === null ||
       !id_marca ||
       !id_categoria
     ) {
       return NextResponse.json(
         {
           message:
-            'Informe produto, unidade, peso bruto, peso líquido, preço de venda, saldo, marca e categoria.',
+            'Informe produto, unidade, peso bruto, peso líquido, preço de venda, marca e categoria.',
         },
         { status: 400 }
       );
@@ -102,12 +102,13 @@ export async function POST(request) {
 
     // Valores não podem ser negativos e o peso líquido não passa do bruto
     const erroDados = primeiroErro(
+      // Mesmos tamanhos do banco: produto VARCHAR(50), unidade VARCHAR(3) só letras
+      produto.length > 50 ? 'O produto deve ter no máximo 50 caracteres.' : '',
+      !/^[A-Z]{1,3}$/.test(unidade) ? 'A unidade deve ter de 1 a 3 letras (ex.: UN, KG, CX).' : '',
       erroNaoNegativo(peso_bruto, 'O peso bruto', 9999999.999),
       erroNaoNegativo(peso_liquido, 'O peso líquido', 9999999.999),
       peso_liquido > peso_bruto ? 'O peso líquido não pode ser maior que o peso bruto.' : '',
-      erroNaoNegativo(preco_venda, 'O preço de venda'),
-      erroNaoNegativo(preco_compra, 'O preço de compra'),
-      erroNaoNegativo(saldo, 'O saldo')
+      erroNaoNegativo(preco_venda, 'O preço de venda')
     );
     if (erroDados) {
       return NextResponse.json({ message: erroDados }, { status: 400 });
@@ -148,11 +149,12 @@ export async function POST(request) {
           peso_liquido,
           preco_venda,
           preco_compra,
+          custo_medio,
           saldo,
           id_marca,
           id_categoria,
           usuario
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?)
       `,
       [
         produto,
@@ -160,8 +162,6 @@ export async function POST(request) {
         peso_bruto,
         peso_liquido,
         preco_venda,
-        preco_compra,
-        saldo,
         id_marca,
         id_categoria,
         usuario,

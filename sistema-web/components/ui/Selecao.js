@@ -1,3 +1,5 @@
+import { larguraCh } from '@/components/ui/Campo';
+
 const labelStyle = { fontSize: 13, color: '#111111', fontWeight: 500 };
 
 const selectStyle = {
@@ -7,10 +9,15 @@ const selectStyle = {
 };
 
 export default function Selecao({
-  rotulo, id, opcoes, value, onChange, required, textoVazio = 'SELECIONE...',
+  rotulo, id, opcoes, value, onChange, required, textoVazio = 'SELECIONE...', maxCh,
 }) {
+  // maxCh = maior opção exibida; a seta da lista conta como ícone
+  const tamanho = larguraCh(maxCh, { maiusculas: true, icone: true });
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+    <div
+      className={tamanho.className || undefined}
+      style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, ...tamanho.style }}
+    >
       {rotulo && <label htmlFor={id} style={labelStyle}>{rotulo}</label>}
       <select id={id} value={value} onChange={onChange} required={required} style={selectStyle}>
         <option value="">{textoVazio}</option>
