@@ -298,24 +298,14 @@ export default function FormasPagamentoPage() {
             </p>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '14px 18px',
-            }}
-          >
-            <div
-              style={{
-                flex: '2 1 260px',
-                minWidth: 0,
-              }}
-            >
+          <div className="linha-campos">
+            <div>
               <Campo
                 rotulo="Forma de pagamento"
                 id="formaPagamento"
                 name="forma_pagamento"
                 maxLength={50}
+                maxCh={50}
                 required
                 maiusculas
                 value={formaPagamento}
@@ -326,10 +316,11 @@ export default function FormasPagamentoPage() {
             </div>
 
             {modo === 'editar' && (
+              // lista SIM/NÃO: largura mínima (6) + seta
               <div
+                className="campo-ch campo-ch-icone"
                 style={{
-                  flex: '1 1 160px',
-                  minWidth: 0,
+                  '--max-ch': 3,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 4,

@@ -73,10 +73,10 @@ export async function POST(request) {
       `INSERT INTO paises (pais, sigla, ddi, moeda, usuario)
        VALUES (?, ?, ?, ?, ?)`,
       [
-        pais.trim().toUpperCase(),
-        sigla.trim().toUpperCase(),
-        ddi.trim().toUpperCase(),
-        moeda.trim().toUpperCase(),
+        String(pais).trim().toUpperCase(),
+        String(sigla).trim().toUpperCase(),
+        String(ddi).trim().toUpperCase(),
+        String(moeda).trim().toUpperCase(),
         usuario ? usuario.trim().toUpperCase() : 'ADMIN',
       ]
     );

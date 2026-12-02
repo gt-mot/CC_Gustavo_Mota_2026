@@ -4,6 +4,10 @@ import { ErroValidacao } from '@/lib/validacoes';
 // Usado pelo cadastro (POST) e pela edição (PUT), sempre dentro de uma transação,
 // para nunca sobrar condição sem parcelas.
 
+// Limites aprovados: até 99 parcelas, dias de 0 a 999, percentual de cada parcela entre 0 e 100
+export const MAX_PARCELAS = 99;
+export const MAX_DIAS = 999;
+
 function percentualCentesimos(valor, campo, minimo, maximo) {
   const numero = Number(valor ?? 0);
   if (!Number.isFinite(numero)) throw new ErroValidacao(`${campo}: informe um número válido.`);
@@ -27,7 +31,7 @@ export function validarCondicao(body) {
 
   const lista = Array.isArray(body?.parcelas) ? body.parcelas : [];
   if (!lista.length) throw new ErroValidacao('Informe ao menos uma parcela.');
-  if (lista.length > 120) throw new ErroValidacao('Limite de 120 parcelas.');
+  if (lista.length > MAX_PARCELAS) throw new ErroValidacao(`Limite de ${MAX_PARCELAS} parcelas.`);
 
   let soma = 0;
   let diasAnterior = -1;
@@ -35,8 +39,8 @@ export function validarCondicao(body) {
     const numero_parcela = indice + 1;
 
     const dias = Number(p?.dias_vencimento ?? 0);
-    if (!Number.isInteger(dias) || dias < 0 || dias > 3650) {
-      throw new ErroValidacao(`Parcela ${numero_parcela}: os dias de vencimento devem ser um número inteiro entre 0 e 3650.`);
+    if (!Number.isInteger(dias) || dias < 0 || dias > MAX_DIAS) {
+      throw new ErroValidacao(`Parcela ${numero_parcela}: os dias de vencimento devem ser um número inteiro entre 0 e ${MAX_DIAS}.`);
     }
     if (dias < diasAnterior) {
       throw new ErroValidacao(`Parcela ${numero_parcela}: os dias não podem ser menores que os da parcela anterior.`);

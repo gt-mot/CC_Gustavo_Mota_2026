@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { inteiro, calcularTotais, gerarParcelas, validarDatas, valorSQL, problemaTransporte } from '@/lib/compras-regras';
+import { ratearCustoItens, entrada, estornoEntrada } from '@/lib/estoque';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ const selecionar = `SELECT c.id_compra, c.modelo_nota, c.serie_nota, c.numero_no
 
 const SALDO_MAXIMO_CENTAVOS = 9999999999; // produtos.saldo DECIMAL(10,2)
 
-const MODALIDADES = ['SEM_FRETE', 'CIF', 'FOB', 'TERCEIROS', 'PROPRIO_REMETENTE', 'PROPRIO_DESTINATARIO'];
+const MODALIDADES = ['SEM_FRETE', 'COM_FRETE'];
 
 // Data de hoje no fuso do Brasil, no formato AAAA-MM-DD
 function hojeBrasil() {
@@ -160,6 +161,9 @@ export async function POST(request) {
     const modelo = texto(body.modelo_nota, 'Modelo', 2, true);
     const serie = texto(body.serie_nota, 'Série', 3, true);
     const numero = texto(body.numero_nota, 'Número da nota', 20, true);
+    // Modelo e número da nota só com números (a série não entra nesta regra)
+    if (!/^\d+$/.test(modelo)) throw new Error('O modelo da nota deve conter apenas números.');
+    if (!/^\d+$/.test(numero)) throw new Error('O número da nota deve conter apenas números.');
 
     conferirDatas(body.data_emissao, body.data_entrada);
     validarDatas(body.data_emissao, body.data_entrada);
@@ -183,7 +187,7 @@ export async function POST(request) {
       throw new Error('Selecione a modalidade de frete para informar um valor de frete.');
     }
     // Regra da modalidade (o dono do veículo é conferido depois, com o veículo travado)
-    const erroTransporte = problemaTransporte({ modalidade, transportador, veiculo });
+    const erroTransporte = problemaTransporte({ modalidade, transportador, veiculo, frete: calculo.frete });
     if (erroTransporte) throw new Error(erroTransporte);
 
     conn = await getConnection();
@@ -214,9 +218,16 @@ export async function POST(request) {
       throw new Error('Execute primeiro a migração do índice único da identificação da compra.');
     }
 
-    // Sem a coluna (migração não aplicada) a compra funciona igual;
-    // só não guarda o preço anterior para o cancelamento devolver.
-    const comPrecoAnterior = await temColunaPrecoAnterior(conn);
+    if (!(await temColuna(conn, 'compras_itens', 'custo_unitario')) ||
+        !(await temColuna(conn, 'produtos', 'custo_medio'))) {
+      throw new Error('Execute primeiro a migração sql/Migracao_2026-12-02_custo_medio.sql (custo médio).');
+    }
+
+    // Custo real de cada item: valor com desconto + rateio de frete, seguro e outras despesas
+    const itensComCusto = ratearCustoItens(
+      calculo.linhas,
+      calculo.frete + calculo.seguro + calculo.despesas
+    );
 
     await conn.beginTransaction();
     transacao = true;
@@ -338,31 +349,24 @@ export async function POST(request) {
       ]
     );
 
-    for (const item of calculo.linhas) {
-      if (comPrecoAnterior) {
-        await conn.execute(
-          `INSERT INTO compras_itens (id_compra, numero_item, id_produto, quantidade,
-             valor_unitario, valor_desconto, valor_total, preco_compra_anterior, usuario)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [result.insertId, item.numero_item, item.id_produto, item.quantidade,
-           item.valor_unitario, item.valor_desconto, valorSQL(item.total_centavos),
-           precoAnterior.get(item.id_produto), 'ADMIN']
-        );
-      } else {
-        await conn.execute(
-          `INSERT INTO compras_itens (id_compra, numero_item, id_produto, quantidade,
-             valor_unitario, valor_desconto, valor_total, usuario)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          [result.insertId, item.numero_item, item.id_produto, item.quantidade,
-           item.valor_unitario, item.valor_desconto, valorSQL(item.total_centavos), 'ADMIN']
-        );
-      }
-
-      // Entrada no estoque e atualização do último preço de compra
+    for (const item of itensComCusto) {
       await conn.execute(
-        'UPDATE produtos SET saldo = saldo + ?, preco_compra = ?, usuario = ? WHERE id_produto = ?',
-        [item.quantidade, item.valor_unitario, 'ADMIN', item.id_produto]
+        `INSERT INTO compras_itens (id_compra, numero_item, id_produto, quantidade,
+           valor_unitario, valor_desconto, valor_total, custo_unitario, preco_compra_anterior, usuario)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [result.insertId, item.numero_item, item.id_produto, item.quantidade,
+         item.valor_unitario, item.valor_desconto, valorSQL(item.total_centavos),
+         item.custo_unitario, precoAnterior.get(item.id_produto), 'ADMIN']
       );
+
+      // Entrada no estoque: soma o saldo, recalcula o custo médio e guarda o último preço
+      await entrada(conn, {
+        idProduto: item.id_produto,
+        quantidade: item.quantidade,
+        custoUnitario: item.custo_unitario,
+        precoUnitario: item.valor_unitario,
+        usuario: 'ADMIN',
+      });
     }
 
     for (const p of parcelas) {
@@ -408,12 +412,13 @@ export async function POST(request) {
   }
 }
 
-// A coluna compras_itens.preco_compra_anterior vem da migração de 05/11/2026
-async function temColunaPrecoAnterior(conn) {
+// Confere se a coluna existe (migrações: preco_compra_anterior em 05/11/2026,
+// custo_unitario e custo_medio em 02/12/2026)
+async function temColuna(conn, tabela, coluna) {
   const [rows] = await conn.execute(
     `SELECT 1 FROM information_schema.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'compras_itens'
-       AND COLUMN_NAME = 'preco_compra_anterior'`
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+    [tabela, coluna]
   );
   return rows.length > 0;
 }
@@ -442,7 +447,7 @@ async function precoAposCancelamento(conn, idCompra, idProduto) {
   );
   if (anterior.length) return anterior[0].valor_unitario;
 
-  if (!(await temColunaPrecoAnterior(conn))) return null;
+  if (!(await temColuna(conn, 'compras_itens', 'preco_compra_anterior'))) return null;
 
   const [primeira] = await conn.execute(
     `SELECT preco_compra_anterior FROM compras_itens
@@ -495,11 +500,14 @@ export async function PATCH(request) {
       );
     }
 
+    const comCusto = await temColuna(conn, 'compras_itens', 'custo_unitario');
     const [itens] = await conn.execute(
-      `SELECT i.id_produto, i.quantidade, p.produto, p.saldo
+      `SELECT i.id_produto, i.quantidade, ${comCusto ? 'i.custo_unitario' : 'NULL AS custo_unitario'},
+              p.produto, p.saldo
        FROM compras_itens i
        JOIN produtos p ON p.id_produto = i.id_produto
        WHERE i.id_compra = ?
+       ORDER BY i.id_produto
        FOR UPDATE`,
       [id]
     );
@@ -519,10 +527,14 @@ export async function PATCH(request) {
     }
 
     for (const item of itens) {
-      await conn.execute(
-        'UPDATE produtos SET saldo = saldo - ?, usuario = ? WHERE id_produto = ?',
-        [item.quantidade, 'ADMIN', item.id_produto]
-      );
+      // Tira do saldo e desfaz a parte desta compra no custo médio
+      await estornoEntrada(conn, {
+        idProduto: item.id_produto,
+        quantidade: item.quantidade,
+        custoUnitario: item.custo_unitario,
+        idCompra: id,
+        usuario: 'ADMIN',
+      });
 
       const preco = await precoAposCancelamento(conn, id, item.id_produto);
       if (preco !== null) {

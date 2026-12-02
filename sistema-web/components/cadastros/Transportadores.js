@@ -6,10 +6,10 @@ import Campo from '@/components/ui/Campo';
 import Selecao from '@/components/ui/Selecao';
 import CampoComConsulta from '@/components/ui/CampoComConsulta';
 import PainelCadastro from '@/components/ui/PainelCadastro';
-import { FormularioCadastro, ConsultaCadastro, Grade, Coluna } from '@/components/ui/FormularioCadastro';
+import { FormularioCadastro, ConsultaCadastro } from '@/components/ui/FormularioCadastro';
 import { useCadastro, useOpcoes, colunasAuditoria } from '@/lib/useCadastro';
 import { buscarCep, AVISO_CONSULTANDO } from '@/lib/cep';
-import { erroCpfCnpj, erroSite } from '@/lib/validacoes';
+import { erroCpfCnpj, erroSite, erroTelefone, limitarCnpj } from '@/lib/validacoes';
 
 const colunas = [
   { id: 'id', titulo: 'ID', renderizar: (r) => r.id_transportador },
@@ -48,12 +48,13 @@ export default function Transportadores({ embutido = false, onSalvo, onCancelar 
   const consultaPais = {
     opcoes: paises.lista,
     obterRotulo: (p) => `${p.pais} (${p.sigla})`,
-    nome: 'país', titulo: 'País',
+    nome: 'país', titulo: 'País', maxCh: 66,
     endpoint: '/api/paises',
     campos: [
       { nome: 'pais', rotulo: 'País *', max: 60 },
-      { nome: 'sigla', rotulo: 'Sigla *', max: 3 },
-      { nome: 'ddi', rotulo: 'DDI *', max: 10 },
+      // sigla só letras; DDI só números, com "+" opcional no início (mesma regra da tela de Países)
+      { nome: 'sigla', rotulo: 'Sigla *', max: 3, limpar: (v) => v.toUpperCase().replace(/[^A-Z]/g, '') },
+      { nome: 'ddi', rotulo: 'DDI *', max: 10, limpar: (v) => v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '') },
       { nome: 'moeda', rotulo: 'Moeda *', max: 30 },
     ],
     recarregar: async () => {
@@ -65,11 +66,11 @@ export default function Transportadores({ embutido = false, onSalvo, onCancelar 
   const consultaEstado = {
     opcoes: estados.lista,
     obterRotulo: (e) => `${e.uf} - ${e.estado}`,
-    nome: 'estado', titulo: 'Estado',
+    nome: 'estado', titulo: 'Estado', maxCh: 55,
     endpoint: '/api/estados',
     campos: [
       { nome: 'estado', rotulo: 'Estado *', max: 50 },
-      { nome: 'uf', rotulo: 'UF *', max: 2 },
+      { nome: 'uf', rotulo: 'UF *', max: 2, limpar: (v) => v.toUpperCase().replace(/[^A-Z]/g, '') },
       { nome: 'id_pais', rotulo: 'País *', consulta: consultaPais },
     ],
     recarregar: async () => {
@@ -113,6 +114,10 @@ export default function Transportadores({ embutido = false, onSalvo, onCancelar 
 
   async function salvar(e) {
     e.preventDefault();
+    if (erroTelefone(form.telefone)) {
+      setErro(erroTelefone(form.telefone));
+      return;
+    }
     try {
       const resposta = await cadastro.salvar(idEdicao, { ...form, usuario: 'ADMIN' });
       if (embutido && onSalvo) {
@@ -151,78 +156,82 @@ export default function Transportadores({ embutido = false, onSalvo, onCancelar 
           erro={erro} aviso={avisoCep}
           onSubmit={salvar} onCancelar={embutido ? onCancelar : () => setAberto(false)}
         >
-          <Grade>
-            <Coluna largura="1 1 160px">
-              <Selecao rotulo="Tipo *" id="tipo" required
+          {/* Linhas: Tipo + documento + IE | Nome | Telefone + E-mail | Site |
+              CEP + Número + Complemento | Logradouro + Bairro | Cidade */}
+          <div className="linha-campos">
+            <div>
+              <Selecao rotulo="Tipo *" id="tipo" required maxCh={15}
                 value={form.tipo} onChange={(e) => definir('tipo', e.target.value)}
                 opcoes={[
                   { valor: 'J', rotulo: 'Pessoa jurídica' },
                   { valor: 'F', rotulo: 'Pessoa física' },
                 ]} />
-            </Coluna>
-            <Coluna largura="3 1 280px">
-              <Campo rotulo={pf ? 'Nome *' : 'Razão social *'} id="nome" maxLength={50} required maiusculas
-                value={form.transportador} onChange={maiusculo('transportador')} />
-            </Coluna>
+            </div>
 
             {pf ? (
-              <Coluna>
-                <Campo rotulo="CPF *" id="cpf" required placeholder="Somente números"
+              <div>
+                <Campo rotulo="CPF *" id="cpf" required placeholder="Somente números" maxCh={14}
                   value={form.cpf} onChange={digitos('cpf', 11)}
                   erro={erroCpfCnpj(form.cpf, 'F')} />
-              </Coluna>
+              </div>
             ) : (
               <>
-                <Coluna>
-                  <Campo rotulo="CNPJ *" id="cnpj" maxLength={14} required maiusculas
+                <div>
+                  <Campo rotulo="CNPJ *" id="cnpj" maxLength={14} maxCh={18} required maiusculas
                     value={form.cnpj}
                     erro={erroCpfCnpj(form.cnpj, 'J')}
-                    onChange={(e) => definir('cnpj', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-                </Coluna>
-                <Coluna>
-                  <Campo rotulo="Inscrição estadual" id="ie" maxLength={30} maiusculas
+                    onChange={(e) => definir('cnpj', limitarCnpj(e.target.value))} />
+                </div>
+                <div>
+                  <Campo rotulo="Inscrição estadual" id="ie" maxLength={30} maxCh={30} maiusculas
                     value={form.inscricao_estadual} onChange={maiusculo('inscricao_estadual')} />
-                </Coluna>
+                </div>
               </>
             )}
 
-            <Coluna>
-              <Campo rotulo="Telefone *" id="telefone" required placeholder="DDD + número"
+            <div className="linha-inteira">
+              <Campo rotulo={pf ? 'Nome *' : 'Razão social *'} id="nome" maxLength={50} maxCh={50} required maiusculas
+                value={form.transportador} onChange={maiusculo('transportador')} />
+            </div>
+
+            <div>
+              <Campo rotulo="Telefone *" id="telefone" required placeholder="DDD + número" maxCh={20}
                 value={form.telefone} onChange={digitos('telefone', 11)} />
-            </Coluna>
-            <Coluna largura="2 1 240px">
-              <Campo rotulo="E-mail" id="email" type="email" maxLength={50}
+            </div>
+            <div>
+              <Campo rotulo="E-mail" id="email" type="email" maxLength={50} maxCh={50}
                 value={form.email} onChange={(e) => definir('email', e.target.value)} />
-            </Coluna>
-            <Coluna largura="2 1 240px">
-              <Campo rotulo="Site" id="site" maxLength={50} placeholder="www.empresa.com.br"
+            </div>
+            <div>
+              <Campo rotulo="Site" id="site" maxLength={50} maxCh={50} placeholder="www.empresa.com.br"
                 value={form.site} onChange={(e) => definir('site', e.target.value)}
                 erro={erroSite(form.site)} />
-            </Coluna>
+            </div>
 
-            <Coluna largura="1 1 130px">
-              <Campo rotulo="CEP *" id="cep" required placeholder="Somente números"
+            <div>
+              <Campo rotulo="CEP *" id="cep" required placeholder="Somente números" maxCh={9}
                 value={form.cep} onChange={alterarCep} />
-            </Coluna>
-            <Coluna largura="3 1 280px">
-              <Campo rotulo="Logradouro *" id="logradouro" maxLength={50} required maiusculas
-                value={form.logradouro} onChange={maiusculo('logradouro')} />
-            </Coluna>
-            <Coluna largura="1 1 100px">
-              <Campo rotulo="Número *" id="numero" maxLength={6} required maiusculas
+            </div>
+            <div>
+              <Campo rotulo="Número *" id="numero" maxLength={6} maxCh={6} required maiusculas
                 value={form.numero} onChange={maiusculo('numero')} />
-            </Coluna>
-            <Coluna>
-              <Campo rotulo="Complemento" id="complemento" maxLength={20} maiusculas
+            </div>
+            <div>
+              <Campo rotulo="Complemento" id="complemento" maxLength={20} maxCh={20} maiusculas
                 value={form.complemento} onChange={maiusculo('complemento')} />
-            </Coluna>
-            <Coluna>
-              <Campo rotulo="Bairro *" id="bairro" maxLength={30} required maiusculas
+            </div>
+            <div>
+              <Campo rotulo="Logradouro *" id="logradouro" maxLength={50} maxCh={50} required maiusculas
+                value={form.logradouro} onChange={maiusculo('logradouro')} />
+            </div>
+            <div>
+              <Campo rotulo="Bairro *" id="bairro" maxLength={30} maxCh={30} required maiusculas
                 value={form.bairro} onChange={maiusculo('bairro')} />
-            </Coluna>
-            <Coluna largura="2 1 280px">
+            </div>
+            <div>
+              {/* opção "CIDADE/UF": cidade 60 + "/" + UF 2 */}
               <CampoComConsulta
-                rotulo="Cidade *" id="cidade" required
+                rotulo="Cidade *" id="cidade" required maxCh={63}
                 value={form.id_cidade}
                 onChange={(v) => definir('id_cidade', v)}
                 opcoes={cidades.lista}
@@ -237,8 +246,8 @@ export default function Transportadores({ embutido = false, onSalvo, onCancelar 
                 ]}
                 recarregar={cidades.recarregar}
               />
-            </Coluna>
-          </Grade>
+            </div>
+          </div>
         </FormularioCadastro>
       ) : (
         <ConsultaCadastro

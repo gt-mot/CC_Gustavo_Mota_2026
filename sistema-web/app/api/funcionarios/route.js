@@ -3,6 +3,7 @@ import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import {
   cpfValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
+  erroIdadeMinima, erroTelefone, erroTamanhos,
 } from '@/lib/validacoes';
 
 export async function GET(request) {
@@ -141,7 +142,15 @@ export async function POST(request) {
       dataAdmissao && dataDemissao && dataDemissao < dataAdmissao
         ? 'A data de demissão não pode ser anterior à data de admissão.'
         : '',
-      erroCep(cep)
+      erroCep(cep),
+      erroIdadeMinima(data_nascimento, 14),
+      erroTelefone(telefone),
+      // Mesmos tamanhos do banco (tabela funcionarios)
+      erroTamanhos(
+        [funcionario, 'Funcionário', 50], [apelido, 'Apelido', 50], [rg, 'RG', 20], [email, 'E-mail', 50],
+        [logradouro, 'Logradouro', 50], [numero, 'Número', 10], [complemento, 'Complemento', 50],
+        [bairro, 'Bairro', 50], [usuario, 'Usuário', 50]
+      )
     );
     if (erroDados) {
       return NextResponse.json({ message: erroDados }, { status: 400 });
@@ -340,7 +349,15 @@ export async function PUT(request) {
       dataAdmissao && dataDemissao && dataDemissao < dataAdmissao
         ? 'A data de demissão não pode ser anterior à data de admissão.'
         : '',
-      erroCep(cep)
+      erroCep(cep),
+      erroIdadeMinima(data_nascimento, 14),
+      erroTelefone(telefone),
+      // Mesmos tamanhos do banco (tabela funcionarios)
+      erroTamanhos(
+        [funcionario, 'Funcionário', 50], [apelido, 'Apelido', 50], [rg, 'RG', 20], [email, 'E-mail', 50],
+        [logradouro, 'Logradouro', 50], [numero, 'Número', 10], [complemento, 'Complemento', 50],
+        [bairro, 'Bairro', 50], [usuario, 'Usuário', 50]
+      )
     );
     if (erroDados) {
       return NextResponse.json({ message: erroDados }, { status: 400 });

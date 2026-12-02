@@ -10,15 +10,24 @@
 .perigo { background:#b91c1c; border-color:#b91c1c; }
 .secao { padding:18px; margin:18px 0; border:1px solid #d1d5db; border-radius:6px; background:#f9fafb; }
 .secao h3 { margin:0 0 16px; font-size:17px; }
-.grade { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.secao textarea { box-sizing:border-box; width:100%; }
+/* Linha de campos: cada campo com a largura do seu máximo de caracteres (classe campo-ch, globals.css) */
+.grade { display:flex; flex-wrap:wrap; align-items:flex-start; gap:16px; }
+.grade > * { flex:0 1 auto; min-width:0; max-width:100%; }
 .campo { min-width:0; display:flex; flex-direction:column; gap:6px; font-size:13px; }
-.campo label { font-weight:500; }
+.campo label { font-weight:500; font-size:13px; }
+.campo select { width:100%; }
 .pagina input,.pagina select,.pagina textarea { box-sizing:border-box; width:100%; min-width:0; border:1px solid #9ca3af; border-radius:4px; padding:9px; font-size:14px; background:white; color:#111827; font-family:inherit; }
 .pagina input:read-only,.pagina input:disabled,.pagina select:disabled,.pagina textarea:disabled { background:#e5e7eb; color:#374151; opacity:1; }
 .pagina input:focus,.pagina select:focus,.pagina textarea:focus { outline:2px solid #93c5fd; }
 .buscaCampo { display:flex; gap:8px; }
 .buscaCampo input { flex:1; }
 .buscaCampo button { flex-shrink:0; }
+/* Transporte: modalidade, transportadora e veículo na mesma linha; os seletores dividem o espaço que sobra */
+.linhaTransporte { flex-wrap:nowrap; }
+.linhaTransporte > * { flex:0 0 auto; }
+.linhaTransporte > .seletorCompacto { flex:1 1 0; min-width:0; }
+.seletorCaixa { flex:1 1 auto; min-width:12ch; }
 .tabela { overflow-x:auto; margin-top:16px; }
 .tabela table { width:100%; border-collapse:collapse; font-size:14px; }
 .tabela th,.tabela td { padding:10px; border-bottom:1px solid #d1d5db; text-align:left; white-space:nowrap; }
@@ -34,5 +43,5 @@
 .modal h3 { margin:0; }
 .filtro { display:flex; gap:8px; margin:16px 0; }
 .badge { border-radius:20px; background:#dbeafe; color:#1e40af; font-size:12px; padding:6px 10px; }
-@media(max-width:1000px) { .grade { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:640px) { .grade { grid-template-columns:1fr; } .painel,.secao { padding:14px; } .buscaCampo { flex-wrap:wrap; } .overlay { padding:10px; } }
+@media(max-width:767px) { .grade > * { flex-basis:100%; } .linhaTransporte { flex-wrap:wrap; } .linhaTransporte > *,.linhaTransporte > .seletorCompacto { flex:1 1 100%; } .buscaCampo { flex-wrap:wrap; } }
+@media(max-width:640px) { .painel,.secao { padding:14px; } .overlay { padding:10px; } }

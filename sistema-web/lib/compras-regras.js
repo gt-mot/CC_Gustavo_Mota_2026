@@ -89,46 +89,31 @@ export function calcularTotais(itens, dados) {
 }
 
 // ----- Transporte -----
-// CIF, FOB e TERCEIROS: transportadora obrigatória; veículo opcional, mas da transportadora
-// PRÓPRIO: sem transportadora; veículo opcional, da frota própria (veículo sem transportadora)
-// SEM FRETE: sem transportadora, sem veículo e sem frete
+// SEM FRETE: sem transportadora, sem veículo e frete zero (é o padrão)
+// COM FRETE: transportadora obrigatória; veículo opcional, mas da transportadora; frete maior que zero
 export const MODALIDADES_FRETE = {
   SEM_FRETE: 'SEM FRETE',
-  CIF: 'CIF',
-  FOB: 'FOB',
-  TERCEIROS: 'TERCEIROS',
-  PROPRIO_REMETENTE: 'PRÓPRIO — REMETENTE',
-  PROPRIO_DESTINATARIO: 'PRÓPRIO — DESTINATÁRIO',
+  COM_FRETE: 'COM FRETE',
 };
-export const freteExigeTransportadora = (modalidade) =>
-  ['CIF', 'FOB', 'TERCEIROS'].includes(modalidade);
-export const freteProprio = (modalidade) =>
-  modalidade === 'PROPRIO_REMETENTE' || modalidade === 'PROPRIO_DESTINATARIO';
 
-// transportador: id ou null. veiculo: id ou null.
-// donoVeiculo: id_transportador do veículo (null = frota própria; undefined = não conferir)
-export function problemaTransporte({ modalidade, transportador, veiculo, donoVeiculo }) {
+// Compras antigas foram gravadas com CIF, FOB, TERCEIROS ou PRÓPRIO: todas são exibidas como COM FRETE
+export const modalidadeExibida = (modalidade) =>
+  !modalidade || modalidade === 'SEM_FRETE' ? 'SEM_FRETE' : 'COM_FRETE';
+
+// transportador: id ou null. veiculo: id ou null. frete: valor do frete (undefined = não conferir).
+// donoVeiculo: id_transportador do veículo (undefined = não conferir)
+export function problemaTransporte({ modalidade, transportador, veiculo, donoVeiculo, frete }) {
   if (!Object.hasOwn(MODALIDADES_FRETE, modalidade || '')) return 'Modalidade de frete inválida.';
-  const rotulo = MODALIDADES_FRETE[modalidade];
 
   if (modalidade === 'SEM_FRETE') {
     return transportador || veiculo ? 'Com "SEM FRETE" não informe transportadora nem veículo.' : '';
   }
-  if (freteExigeTransportadora(modalidade) && !transportador) {
-    return `A modalidade ${rotulo} exige a transportadora.`;
+
+  if (!transportador) return 'Com frete, selecione a transportadora.';
+  if (veiculo && donoVeiculo !== undefined && Number(donoVeiculo) !== Number(transportador)) {
+    return 'O veículo selecionado não pertence à transportadora.';
   }
-  if (freteProprio(modalidade) && transportador) {
-    return `Com transporte próprio (${rotulo}) não informe transportadora.`;
-  }
-  if (veiculo && donoVeiculo !== undefined) {
-    const dono = donoVeiculo === null ? null : Number(donoVeiculo);
-    if (transportador && dono !== Number(transportador)) {
-      return 'O veículo selecionado não pertence à transportadora.';
-    }
-    if (freteProprio(modalidade) && dono !== null) {
-      return 'Com transporte próprio, selecione um veículo da frota própria (sem transportadora).';
-    }
-  }
+  if (frete !== undefined && !(Number(frete) > 0)) return 'Informe o valor do frete.';
   return '';
 }
 

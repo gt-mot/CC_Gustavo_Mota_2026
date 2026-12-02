@@ -254,17 +254,13 @@ export default function MarcasPage() {
             </p>
           )}
 
-          <div
-            style={{
-              width: '100%',
-              maxWidth: 420,
-            }}
-          >
+          <div>
             <Campo
               rotulo="Marca"
               id="marca"
               name="marca"
               maxLength={50}
+              maxCh={50}
               required
               maiusculas
               value={marca}

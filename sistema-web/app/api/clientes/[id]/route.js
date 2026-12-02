@@ -3,6 +3,7 @@ import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import {
   cpfValido, cnpjValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
+  erroTelefone, erroTamanhos, somenteDigitos, normalizarCnpj,
 } from '@/lib/validacoes';
 
 export async function GET(request, { params }) {
@@ -87,10 +88,11 @@ export async function PUT(request, { params }) {
     const cep = body?.cep?.trim() || null;
     const id_cidade = body?.id_cidade ? Number(body.id_cidade) : null;
     const email = body?.email?.trim() || null;
-    const telefone = body?.telefone?.trim() || null;
+    const telefone = somenteDigitos(body?.telefone) || null;
     const data_nascimento = body?.data_nascimento || null;
-    const cpf = body?.cpf?.trim() || null;
-    const cnpj = body?.cnpj?.trim() || null;
+    const cpf = somenteDigitos(body?.cpf) || null;
+    // CNPJ numérico ou alfanumérico, sem pontuação
+    const cnpj = normalizarCnpj(body?.cnpj) || null;
     const rg = body?.rg?.trim().toUpperCase() || null;
     const inscricao_estadual =
   body?.inscricao_estadual?.trim().toUpperCase() || null;
@@ -140,7 +142,15 @@ export async function PUT(request, { params }) {
     const erroDados = primeiroErro(
       erroNaoNegativo(limiteCredito, 'O limite de crédito'),
       erroData(data_nascimento, 'A data de nascimento'),
-      erroCep(cep)
+      erroCep(cep),
+      ['F', 'J'].includes(tipo) ? '' : 'Selecione o tipo: pessoa física ou jurídica.',
+      erroTelefone(telefone),
+      // Mesmos tamanhos do banco (tabela clientes)
+      erroTamanhos(
+        [cliente, 'Nome/Razão social', 50], [logradouro, 'Logradouro', 40], [numero, 'Número', 10],
+        [complemento, 'Complemento', 50], [bairro, 'Bairro', 40], [email, 'E-mail', 50],
+        [rg, 'RG', 20], [inscricao_estadual, 'Inscrição estadual', 30], [usuario, 'Usuário', 50]
+      )
     );
     if (erroDados) {
       return NextResponse.json({ message: erroDados }, { status: 400 });

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Botao from '@/components/ui/Botao';
 import Campo from '@/components/ui/Campo';
+import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
 
@@ -95,6 +96,14 @@ function formatarMoeda(valor) {
   });
 }
 
+// Saldo no padrão brasileiro: 35 -> "35,00"
+function formatarQuantidade(valor) {
+  return Number(valor || 0).toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 function obterIdMarca(registro) {
   return registro.id_marca ?? registro.idmarca;
 }
@@ -137,10 +146,22 @@ const colunasProdutos = [
       formatarMoeda(registro.preco_venda),
   },
   {
+    id: 'preco_compra',
+    titulo: 'Últ. preço compra',
+    renderizar: (registro) =>
+      formatarMoeda(registro.preco_compra),
+  },
+  {
+    id: 'custo_medio',
+    titulo: 'Custo médio',
+    renderizar: (registro) =>
+      formatarMoeda(registro.custo_medio),
+  },
+  {
     id: 'saldo',
     titulo: 'Saldo',
     renderizar: (registro) =>
-      registro.saldo ?? registro.total,
+      formatarQuantidade(registro.saldo),
   },
   {
     id: 'data_alteracao',
@@ -184,7 +205,11 @@ function ModalCadastroAuxiliar({
         role="dialog"
         aria-modal="true"
         aria-labelledby={`titulo-modal-${identificador}`}
-        style={modalBoxStyle}
+        style={
+          modo === 'cadastro'
+            ? { ...modalBoxStyle, width: 'auto', minWidth: 'min(100%, 420px)' }
+            : modalBoxStyle
+        }
       >
         <div
           style={{
@@ -380,6 +405,7 @@ function ModalCadastroAuxiliar({
             <Campo
               rotulo={titulo}
               id={`cadastro-modal-${identificador}`}
+              maxCh={50}
               maiusculas
               value={valor}
               onChange={(e) =>
@@ -423,8 +449,6 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
   const [pesoBruto, setPesoBruto] = useState('');
   const [pesoLiquido, setPesoLiquido] = useState('');
   const [precoVenda, setPrecoVenda] = useState('');
-  const [precoCompra, setPrecoCompra] = useState('0');
-  const [saldo, setSaldo] = useState('');
   const [idMarca, setIdMarca] = useState('');
   const [idCategoria, setIdCategoria] = useState('');
 
@@ -558,8 +582,6 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
     setPesoBruto('');
     setPesoLiquido('');
     setPrecoVenda('');
-    setPrecoCompra('0');
-    setSaldo('');
     setIdMarca('');
     setIdCategoria('');
     setMensagem('');
@@ -585,8 +607,6 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
     setPesoBruto(reg.peso_bruto ?? '');
     setPesoLiquido(reg.peso_liquido ?? '');
     setPrecoVenda(reg.preco_venda ?? '');
-    setPrecoCompra(reg.preco_compra ?? '0');
-    setSaldo(reg.saldo ?? reg.total ?? '');
     setIdMarca(reg.id_marca ? String(reg.id_marca) : '');
 
     setIdCategoria(
@@ -612,6 +632,11 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
       return;
     }
 
+    if (!/^[A-Z]{1,3}$/.test(unidade.trim().toUpperCase())) {
+      setErro('A unidade deve ter de 1 a 3 letras (ex.: UN, KG, CX).');
+      return;
+    }
+
     if (!pesoBruto) {
       setErro('Peso bruto é obrigatório.');
       return;
@@ -624,11 +649,6 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
 
     if (!precoVenda) {
       setErro('Preço de venda é obrigatório.');
-      return;
-    }
-
-    if (!saldo) {
-      setErro('Saldo é obrigatório.');
       return;
     }
 
@@ -647,9 +667,7 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
       unidade: unidade.trim().toUpperCase(),
       peso_bruto: pesoBruto,
       peso_liquido: pesoLiquido,
-      preco_venda: precoVenda,
-      preco_compra: precoCompra || 0,
-      saldo,
+      preco_venda: numeroMoeda(precoVenda),
       id_marca: Number(idMarca),
       id_categoria: Number(idCategoria),
       usuario: usuarioPadrao,
@@ -1058,24 +1076,15 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
             )}
 
             <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'flex-start',
-                gap: '14px 18px',
-                marginBottom: 34,
-              }}
+              className="linha-campos"
+              style={{ marginBottom: 34 }}
             >
-              <div
-                style={{
-                  flex: '2 1 260px',
-                  minWidth: 0,
-                }}
-              >
+              <div>
                 <Campo
                   rotulo="Produto"
                   id="produto"
                   maxLength={50}
+                  maxCh={50}
                   required
                   maiusculas
                   value={produto}
@@ -1085,30 +1094,24 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
                 />
               </div>
 
-              <div
-                style={{
-                  flex: '0.8 1 100px',
-                  minWidth: 0,
-                }}
-              >
+              <div>
                 <Campo
                   rotulo="Unidade"
                   id="unidade"
                   maxLength={3}
+                  maxCh={3}
                   required
                   maiusculas
                   value={unidade}
                   onChange={(e) =>
-                    setUnidade(e.target.value.toUpperCase())
+                    setUnidade(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))
                   }
                 />
               </div>
 
               <div
-                style={{
-                  ...fieldStyle,
-                  flex: '1 1 220px',
-                }}
+                className="campo-ch campo-ch-maiusculas campo-ch-icone"
+                style={{ ...fieldStyle, '--max-ch': 50 }}
               >
                 <label htmlFor="idmarca" style={labelStyle}>
                   Marca *
@@ -1151,10 +1154,8 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
               </div>
 
               <div
-                style={{
-                  ...fieldStyle,
-                  flex: '1 1 220px',
-                }}
+                className="campo-ch campo-ch-maiusculas campo-ch-icone"
+                style={{ ...fieldStyle, '--max-ch': 50 }}
               >
                 <label htmlFor="idcategoria" style={labelStyle}>
                   Categoria *
@@ -1199,18 +1200,12 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns:
-                  'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
-                gap: '14px 18px',
-              }}
-            >
+            <div className="linha-campos">
               <Campo
                 rotulo="Peso bruto"
                 id="pesoBruto"
                 type="number"
+                maxCh={13}
                 min="0"
                 step="0.001"
                 required
@@ -1222,6 +1217,7 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
                 rotulo="Peso líquido"
                 id="pesoLiquido"
                 type="number"
+                maxCh={13}
                 min="0"
                 max={pesoBruto || undefined}
                 step="0.001"
@@ -1232,43 +1228,51 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
                 }
               />
 
-              <Campo
+              <CampoMoeda
                 rotulo="Preço venda"
                 id="precoVenda"
-                type="number"
-                min="0"
-                max="99999999.99"
-                step="0.01"
+                maxCh={13}
+                nomeCampo="O preço de venda"
                 required
                 value={precoVenda}
-                onChange={(e) => setPrecoVenda(e.target.value)}
+                onChange={setPrecoVenda}
               />
 
-              <Campo
-                rotulo="Preço compra"
-                id="precoCompra"
-                type="number"
-                min="0"
-                max="99999999.99"
-                step="0.01"
-                value={precoCompra}
-                onChange={(e) =>
-                  setPrecoCompra(e.target.value)
-                }
-              />
+            </div>
 
+            {/* Somente leitura: calculados pelas compras (e vendas) em lib/estoque.js */}
+            <div className="linha-campos" style={{ marginTop: 12 }}>
               <Campo
                 rotulo="Saldo"
                 id="saldo"
-                type="number"
-                min="0"
-                max="99999999.99"
-                step="0.01"
-                required
-                value={saldo}
-                onChange={(e) => setSaldo(e.target.value)}
+                maxCh={13}
+                readOnly
+                tabIndex={-1}
+                value={formatarQuantidade(produtoEdicao?.saldo)}
+              />
+
+              <Campo
+                rotulo="Último preço de compra"
+                id="precoCompra"
+                maxCh={13}
+                readOnly
+                tabIndex={-1}
+                value={formatarMoeda(produtoEdicao?.preco_compra ?? 0)}
+              />
+
+              <Campo
+                rotulo="Custo médio"
+                id="custoMedio"
+                maxCh={13}
+                readOnly
+                tabIndex={-1}
+                value={formatarMoeda(produtoEdicao?.custo_medio ?? 0)}
               />
             </div>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: '#6b7280' }}>
+              Saldo, último preço de compra e custo médio são calculados automaticamente
+              pelas compras e não podem ser editados.
+            </p>
 
             <div style={acoesFormularioStyle}>
               <Botao

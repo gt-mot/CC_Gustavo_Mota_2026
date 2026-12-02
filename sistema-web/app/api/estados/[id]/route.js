@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { ErroValidacao, texto, uf as validarUf } from '@/lib/validacoes';
 
 export async function PUT(request, context) {
   let conn;
@@ -23,6 +24,10 @@ export async function PUT(request, context) {
       );
     }
 
+    // Mesmos limites do banco: estado VARCHAR(50), uf VARCHAR(2) só letras
+    const estadoOk = texto(estado, 'Estado', 50, { obrigatorio: true });
+    const ufOk = validarUf(uf);
+
     conn = await getConnection();
 
     const [result] = await conn.execute(
@@ -30,8 +35,8 @@ export async function PUT(request, context) {
        SET estado = ?, uf = ?, id_pais = ?, usuario = ?
        WHERE id_estado = ?`,
       [
-        estado.trim().toUpperCase(),
-        uf.trim().toUpperCase(),
+        estadoOk,
+        ufOk,
         Number(id_pais),
         (usuario || 'ADMIN').trim().toUpperCase(),
         numId,
@@ -50,6 +55,10 @@ export async function PUT(request, context) {
       { status: 200 }
     );
   } catch (error) {
+    if (error instanceof ErroValidacao) {
+      return NextResponse.json({ message: error.message }, { status: 400 });
+    }
+
     console.error('Erro ao atualizar estado:', error);
 
     if (error.code === 'ER_DUP_ENTRY') {

@@ -182,6 +182,17 @@ export default function PaisesPage() {
       return;
     }
 
+    // Mesmas regras da API: sigla 2 ou 3 letras; DDI só números, com "+" opcional no início
+    if (!/^[A-Z]{2,3}$/.test(sigla.trim().toUpperCase())) {
+      setErro('A sigla deve ter 2 ou 3 letras.');
+      return;
+    }
+
+    if (!/^\+?\d{1,4}$/.test(ddi.trim())) {
+      setErro('O DDI deve conter apenas números (ex.: 55 ou +55).');
+      return;
+    }
+
     try {
       const payload = {
         pais: pais.trim().toUpperCase(),
@@ -369,24 +380,14 @@ export default function PaisesPage() {
             </p>
           )}
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '14px 18px',
-            }}
-          >
-            <div
-              style={{
-                flex: '2 1 240px',
-                minWidth: 0,
-              }}
-            >
+          <div className="linha-campos">
+            <div>
               <Campo
                 rotulo="País *"
                 id="pais"
                 name="pais"
                 maxLength={50}
+                maxCh={60}
                 required
                 maiusculas
                 value={pais}
@@ -396,57 +397,46 @@ export default function PaisesPage() {
               />
             </div>
 
-            <div
-              style={{
-                flex: '1 1 120px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="Sigla *"
                 id="sigla"
                 name="sigla"
                 maxLength={3}
+                maxCh={3}
                 required
                 maiusculas
                 value={sigla}
                 onChange={(e) =>
-                  setSigla(e.target.value.toUpperCase())
+                  setSigla(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))
                 }
               />
             </div>
 
-            <div
-              style={{
-                flex: '1 1 120px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="DDI *"
                 id="ddi"
                 name="ddi"
                 maxLength={5}
+                maxCh={10}
                 inputMode="numeric"
                 required
                 value={ddi}
                 onChange={(e) =>
-                  setDdi(e.target.value.replace(/[^\d+]/g, '').slice(0, 5))
+                  // "+" só no início
+                  setDdi(e.target.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '').slice(0, 5))
                 }
               />
             </div>
 
-            <div
-              style={{
-                flex: '1.5 1 180px',
-                minWidth: 0,
-              }}
-            >
+            <div>
               <Campo
                 rotulo="Moeda *"
                 id="moeda"
                 name="moeda"
                 maxLength={25}
+                maxCh={30}
                 required
                 maiusculas
                 value={moeda}

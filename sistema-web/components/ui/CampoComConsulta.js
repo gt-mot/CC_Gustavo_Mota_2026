@@ -31,7 +31,7 @@ const modalBoxStyle = {
 export default function CampoComConsulta({
   rotulo, id, value, onChange, required,
   opcoes, obterRotulo, nome, titulo, endpoint,
-  campos, recarregar, iniciais = {},
+  campos, recarregar, iniciais = {}, maxCh,
 }) {
   const [aberto, setAberto] = useState(false);
   const [modo, setModo] = useState('consulta');
@@ -104,7 +104,10 @@ export default function CampoComConsulta({
   }
 
   function alterarValor(campo, valor) {
-    const final = campo.digitos
+    // campo.limpar(valor): filtro próprio do campo (ex.: sigla só com letras)
+    const final = campo.limpar
+      ? campo.limpar(valor)
+      : campo.digitos
       ? valor.replace(/\D/g, '').slice(0, campo.max)
       : campo.opcoes ? valor : valor.toUpperCase();
     definirValor(campo.nome, final);
@@ -127,7 +130,7 @@ export default function CampoComConsulta({
     if (c.opcoes) {
       return (
         <Selecao
-          key={c.nome} rotulo={c.rotulo} id={idCampo} required
+          key={c.nome} rotulo={c.rotulo} id={idCampo} required maxCh={c.maxCh}
           value={valores[c.nome] ?? ''} opcoes={c.opcoes}
           onChange={(e) => alterarValor(c, e.target.value)}
         />
@@ -138,6 +141,7 @@ export default function CampoComConsulta({
       <Campo
         key={c.nome} rotulo={c.rotulo} id={idCampo}
         maxLength={c.max} required={c.obrigatorio !== false} maiusculas={!c.digitos}
+        maxCh={c.maxCh ?? c.max}
         value={valores[c.nome] ?? ''}
         onChange={(e) => alterarValor(c, e.target.value)}
       />
@@ -146,7 +150,9 @@ export default function CampoComConsulta({
 
   const modal = (
     <div style={modalOverlayStyle}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`titulo-modal-${id}`} style={modalBoxStyle}>
+      <div role="dialog" aria-modal="true" aria-labelledby={`titulo-modal-${id}`}
+        // No cadastro o pop-up encolhe para o tamanho dos campos; na consulta fica largo por causa da tabela
+        style={modo === 'cadastro' ? { ...modalBoxStyle, width: 'auto', minWidth: 'min(100%, 420px)' } : modalBoxStyle}>
         <div style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           flexWrap: 'wrap', gap: 12, marginBottom: 16,
@@ -244,7 +250,7 @@ export default function CampoComConsulta({
 
         {modo === 'cadastro' && (
           <form onSubmit={salvar}>
-            <div style={{ display: 'grid', gap: 12 }}>
+            <div className="linha-campos">
               {campos.map(renderizarCampo)}
             </div>
 
@@ -265,7 +271,7 @@ export default function CampoComConsulta({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       <Selecao
-        rotulo={rotulo} id={id} required={required} value={value}
+        rotulo={rotulo} id={id} required={required} value={value} maxCh={maxCh}
         onChange={(e) => onChange(e.target.value)}
         opcoes={opcoes.map((o) => ({ valor: o.id, rotulo: obterRotulo(o) }))}
       />

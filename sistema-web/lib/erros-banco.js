@@ -23,6 +23,29 @@ function mensagemRestricao(error) {
   return restricoes[nome] || 'Um dos valores informados não é permitido pelo banco de dados.';
 }
 
+// Campo grande demais para a coluna: mensagem amigável em vez do nome técnico da coluna
+const tamanhos = {
+  uf: 'A UF deve ter 2 letras.',
+  sigla: 'A sigla deve ter 2 ou 3 letras.',
+  ddi: 'O DDI deve ter no máximo 10 caracteres.',
+  unidade: 'A unidade deve ter no máximo 3 letras.',
+  modelo_nota: 'O modelo da nota deve ter no máximo 2 números.',
+  serie_nota: 'A série da nota deve ter no máximo 3 caracteres.',
+  numero_nota: 'O número da nota deve ter no máximo 20 números.',
+  telefone: 'O telefone deve ter 10 ou 11 números.',
+  cep: 'O CEP deve ter 8 números.',
+  cpf: 'O CPF deve ter 11 números.',
+  cnpj: 'O CNPJ deve ter 14 caracteres.',
+};
+
+function mensagemTamanho(campo) {
+  if (tamanhos[campo]) return tamanhos[campo];
+  const nome = campo ? campo.replace(/^id_/, '').replace(/_/g, ' ') : '';
+  return nome
+    ? `O campo "${nome}" tem mais caracteres do que o permitido.`
+    : 'Um dos campos tem mais caracteres do que o permitido.';
+}
+
 export function traduzirErroBanco(error, padrao = 'Erro ao gravar no banco. Confira o terminal.') {
   const campo = coluna(error);
 
@@ -41,7 +64,7 @@ export function traduzirErroBanco(error, padrao = 'Erro ao gravar no banco. Conf
           'Preencha o campo ou execute a migração do banco que o torna opcional.',
       };
     case 'ER_DATA_TOO_LONG':
-      return { status: 400, message: `O campo "${campo}" passou do tamanho permitido.` };
+      return { status: 400, message: mensagemTamanho(campo) };
     case 'ER_WARN_DATA_OUT_OF_RANGE':
     case 'ER_OUT_OF_RANGE_VALUE':
       return { status: 400, message: `O valor do campo "${campo}" está fora do limite permitido.` };

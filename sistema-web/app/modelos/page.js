@@ -5,7 +5,7 @@ import Botao from '@/components/ui/Botao';
 import Campo from '@/components/ui/Campo';
 import CampoComConsulta from '@/components/ui/CampoComConsulta';
 import PainelCadastro from '@/components/ui/PainelCadastro';
-import { FormularioCadastro, ConsultaCadastro, Grade, Coluna } from '@/components/ui/FormularioCadastro';
+import { FormularioCadastro, ConsultaCadastro } from '@/components/ui/FormularioCadastro';
 import { useCadastro, useOpcoes, colunasAuditoria } from '@/lib/useCadastro';
 
 const colunas = [
@@ -67,15 +67,15 @@ export default function ModelosPage() {
           titulo={idEdicao ? 'Editar modelo' : 'Novo modelo'}
           erro={erro} onSubmit={salvar} onCancelar={() => setAberto(false)}
         >
-          <Grade>
-            <Coluna largura="2 1 240px">
-              <Campo rotulo="Modelo *" id="modelo" maxLength={30} required maiusculas
+          <div className="linha-campos">
+            <div>
+              <Campo rotulo="Modelo *" id="modelo" maxLength={30} maxCh={30} required maiusculas
                 value={form.modelo}
                 onChange={(e) => setForm({ ...form, modelo: e.target.value.toUpperCase() })} />
-            </Coluna>
-            <Coluna largura="1 1 240px">
+            </div>
+            <div>
               <CampoComConsulta
-                rotulo="Marca *" id="marca" required
+                rotulo="Marca *" id="marca" required maxCh={20}
                 value={form.id_marca_veiculo}
                 onChange={(v) => setForm((f) => ({ ...f, id_marca_veiculo: v }))}
                 opcoes={marcas.lista}
@@ -85,8 +85,8 @@ export default function ModelosPage() {
                 campos={[{ nome: 'marca', rotulo: 'Marca *', max: 20 }]}
                 recarregar={marcas.recarregar}
               />
-            </Coluna>
-          </Grade>
+            </div>
+          </div>
         </FormularioCadastro>
       ) : (
         <ConsultaCadastro

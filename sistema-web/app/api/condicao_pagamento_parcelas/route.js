@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { MAX_DIAS, MAX_PARCELAS } from '@/lib/condicao-pagamento';
 
 export async function GET(request) {
   let conn;
@@ -69,6 +70,21 @@ export async function POST(request) {
         { message: 'Informe ao menos uma parcela.' },
         { status: 400 },
       );
+    }
+
+    // Mesmos limites do cadastro da condição (lib/condicao-pagamento.js)
+    if (parcelas.length > MAX_PARCELAS) {
+      return NextResponse.json({ message: `Limite de ${MAX_PARCELAS} parcelas.` }, { status: 400 });
+    }
+    for (const p of parcelas) {
+      const n = Number(p?.numero_parcela);
+      const dias = Number(p?.dias_vencimento ?? 0);
+      const perc = p?.percentual !== undefined ? Number(p.percentual) : 100;
+      let problema = '';
+      if (!Number.isInteger(n) || n < 1 || n > MAX_PARCELAS) problema = `O número da parcela deve ficar entre 1 e ${MAX_PARCELAS}.`;
+      else if (!Number.isInteger(dias) || dias < 0 || dias > MAX_DIAS) problema = `Parcela ${n}: os dias devem ficar entre 0 e ${MAX_DIAS}.`;
+      else if (!Number.isFinite(perc) || perc < 0 || perc > 100) problema = `Parcela ${n}: o percentual deve ficar entre 0 e 100.`;
+      if (problema) return NextResponse.json({ message: problema }, { status: 400 });
     }
 
     conn = await getConnection();

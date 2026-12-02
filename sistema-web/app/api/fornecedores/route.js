@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
-import { cpfValido, cnpjValido, erroSite } from '@/lib/validacoes';
+import {
+  cpfValido, cnpjValido, erroSite, erroTelefone, erroTamanhos, normalizarCnpj,
+} from '@/lib/validacoes';
 import { respostaErroBanco } from '@/lib/erros-banco';
 
 function somenteNumeros(valor) {
@@ -92,14 +94,15 @@ export async function POST(request) {
     const fornecedor = String(body?.fornecedor || '').trim().toUpperCase();
     const nomeFantasia = String(body?.nome_fantasia || '').trim().toUpperCase();
     const email = String(body?.email || '').trim();
-    const telefone = somenteNumeros(body?.telefone).slice(0, 15);
+    const telefone = somenteNumeros(body?.telefone);
     const site = String(body?.site || '').trim();
     const logradouro = String(body?.logradouro || '').trim().toUpperCase();
     const numero = String(body?.numero || '').trim().toUpperCase();
     const complemento = String(body?.complemento || '').trim().toUpperCase();
     const bairro = String(body?.bairro || '').trim().toUpperCase();
     const cep = somenteNumeros(body?.cep).slice(0, 8);
-    const cnpj = somenteNumeros(body?.cnpj).slice(0, 14);
+    // CNPJ numérico ou alfanumérico, sem pontuação
+    const cnpj = normalizarCnpj(body?.cnpj);
     const cpf = somenteNumeros(body?.cpf).slice(0, 11);
     const rg = String(body?.rg || '').trim().toUpperCase();
     const limiteCredito = body?.limiteCredito;
@@ -187,6 +190,18 @@ export async function POST(request) {
         { message: 'O limite de crédito deve ser um valor entre 0 e 99.999.999,99.' },
         { status: 400 }
       );
+    }
+
+    // Telefone com DDD, CEP com 8 números e tamanhos iguais aos do banco (tabela fornecedores)
+    const problemaDados = erroTelefone(telefone) ||
+      (cep.length !== 8 ? 'O CEP deve ter 8 números.' : '') ||
+      erroTamanhos(
+        [fornecedor, 'Razão social', 50], [nomeFantasia, 'Nome fantasia', 50], [email, 'E-mail', 50],
+        [logradouro, 'Logradouro', 50], [numero, 'Número', 10], [complemento, 'Complemento', 60],
+        [bairro, 'Bairro', 50], [rg, 'RG', 20], [usuario, 'Usuário', 50]
+      );
+    if (problemaDados) {
+      return NextResponse.json({ message: problemaDados }, { status: 400 });
     }
 
     const problemaSite = erroSite(site);
