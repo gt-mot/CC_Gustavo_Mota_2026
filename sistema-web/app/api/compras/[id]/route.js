@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { inteiro } from '@/lib/compras-regras';
-import { GET as consultarCompra } from '../route';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,7 +11,7 @@ const consultas = {
     parametros: (termo) => [`%${termo}%`, `%${termo}%`, `%${termo}%`, `%${termo}%`, termo],
   },
   produtos: {
-    sql: 'SELECT id_produto AS id, produto AS nome, unidade, preco_compra, saldo FROM produtos WHERE produto LIKE ? OR CAST(id_produto AS CHAR) = ? ORDER BY produto LIMIT 100',
+    sql: 'SELECT id_produto AS id, produto AS nome, unidade, preco_compra, saldo, peso_bruto FROM produtos WHERE produto LIKE ? OR CAST(id_produto AS CHAR) = ? ORDER BY produto LIMIT 100',
     parametros: (termo) => [`%${termo}%`, termo],
   },
   funcionarios: {
@@ -35,18 +34,10 @@ const consultas = {
   },
 };
 
-// Esta rota atende dois formatos:
-//   /api/compras/auxiliares?tipo=...  -> consultas da tela (fornecedores, produtos, condição...)
-//   /api/compras/5                    -> dados da compra 5 (o mesmo que /api/compras?id=5)
+// /api/compras/auxiliares?tipo=...  -> consultas da tela (fornecedores, produtos, condição...)
+// (uma compra é consultada em /api/compras?modelo=..&serie=..&numero=..&id_fornecedor=..)
 export async function GET(request, { params }) {
   const { id: segmento } = await params;
-
-  if (/^\d+$/.test(segmento)) {
-    const url = new URL(request.url);
-    url.pathname = '/api/compras';
-    url.search = `?id=${segmento}`;
-    return consultarCompra(new Request(url));
-  }
 
   if (segmento !== 'auxiliares') {
     return NextResponse.json({ message: 'Compra não encontrada.' }, { status: 404 });

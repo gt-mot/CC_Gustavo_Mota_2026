@@ -141,7 +141,7 @@ export async function PUT(request, { params }) {
 
     const erroDados = primeiroErro(
       erroNaoNegativo(limiteCredito, 'O limite de crédito'),
-      erroData(data_nascimento, 'A data de nascimento'),
+      erroData(data_nascimento, tipo === 'J' ? 'A data de fundação' : 'A data de nascimento'),
       erroCep(cep),
       ['F', 'J'].includes(tipo) ? '' : 'Selecione o tipo: pessoa física ou jurídica.',
       erroTelefone(telefone),

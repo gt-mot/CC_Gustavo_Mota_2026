@@ -1,12 +1,26 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
-import { inteiro, calcularTotais, gerarParcelas, validarDatas, valorSQL, problemaTransporte } from '@/lib/compras-regras';
+import {
+  inteiro, calcularTotais, gerarParcelas, validarDatas, valorSQL, problemaTransporte,
+  chaveCompra, whereCompra,
+} from '@/lib/compras-regras';
 import { ratearCustoItens, entrada, estornoEntrada } from '@/lib/estoque';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const selecionar = `SELECT c.id_compra, c.modelo_nota, c.serie_nota, c.numero_nota,
+// A compra é identificada pela nota: modelo + série + número + fornecedor (chave primária).
+// Nas URLs: ?modelo=55&serie=1&numero=18342&id_fornecedor=5
+
+// numero_compra: número só de exibição ("Compra nº 7"), NÃO gravado no banco.
+// É a ordem de lançamento (data de inclusão) entre TODAS as compras, calculada antes de qualquer
+// filtro, para a mesma compra ter sempre o mesmo número. Fica estável porque compras não são
+// apagadas, só canceladas.
+const COMPRAS_NUMERADAS = `(SELECT cn.*, ROW_NUMBER() OVER (
+    ORDER BY cn.data_inclusao, cn.data_entrada, cn.id_fornecedor, cn.modelo_nota, cn.serie_nota, cn.numero_nota
+  ) AS numero_compra FROM compras cn)`;
+
+const selecionar = `SELECT c.numero_compra, c.modelo_nota, c.serie_nota, c.numero_nota,
   DATE_FORMAT(c.data_emissao, '%Y-%m-%d') AS data_emissao,
   DATE_FORMAT(c.data_entrada, '%Y-%m-%d') AS data_entrada,
   c.id_fornecedor, f.fornecedor, c.id_funcionario, fu.funcionario,
@@ -14,7 +28,7 @@ const selecionar = `SELECT c.id_compra, c.modelo_nota, c.serie_nota, c.numero_no
   c.id_veiculo, CONCAT(v.veiculo, ' - ', v.placa) AS veiculo, c.modalidade_frete, c.valor_produtos,
   c.valor_frete, c.valor_seguro, c.outras_despesas, c.valor_desconto, c.valor_total,
   c.status, c.observacoes, c.base_vencimento, c.data_inclusao, c.data_alteracao, c.usuario
-  FROM compras c
+  FROM ${COMPRAS_NUMERADAS} c
   JOIN fornecedores f ON f.id_fornecedor = c.id_fornecedor
   JOIN funcionarios fu ON fu.id_funcionario = c.id_funcionario
   JOIN condicao_pagamento cp ON cp.id_condicao = c.id_condicao
@@ -76,54 +90,44 @@ export async function GET(request) {
   let conn;
   try {
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get('id');
     conn = await getConnection();
 
     // Verifica se a nota já foi lançada (usado pela tela assim que a chave é preenchida)
     if (searchParams.get('verificar')) {
-      const fornecedorId = inteiro(searchParams.get('id_fornecedor'), 'Fornecedor');
-      const [rows] = await conn.execute(
-        `SELECT id_compra, status FROM compras
-         WHERE id_fornecedor = ? AND modelo_nota = ? AND serie_nota = ? AND numero_nota = ?
-         LIMIT 1`,
-        [
-          fornecedorId,
-          texto(searchParams.get('modelo'), 'Modelo', 2, true),
-          texto(searchParams.get('serie'), 'Série', 3, true),
-          texto(searchParams.get('numero'), 'Número da nota', 20, true),
-        ]
-      );
-      return NextResponse.json(
-        rows.length
-          ? { existe: true, id_compra: rows[0].id_compra, status: rows[0].status }
-          : { existe: false }
-      );
+      const onde = whereCompra(chaveCompra(searchParams));
+      const [rows] = await conn.execute(`SELECT status FROM compras WHERE ${onde.sql} LIMIT 1`, onde.valores);
+      return NextResponse.json(rows.length ? { existe: true, status: rows[0].status } : { existe: false });
     }
 
-    if (id) {
-      const numId = inteiro(id, 'Compra');
-      const [rows] = await conn.execute(`${selecionar} WHERE c.id_compra = ?`, [numId]);
+    // Uma compra: ?modelo=..&serie=..&numero=..&id_fornecedor=..
+    if (searchParams.get('numero')) {
+      const chave = chaveCompra(searchParams);
+      const onde = whereCompra(chave, 'c.');
+      const [rows] = await conn.execute(`${selecionar} WHERE ${onde.sql}`, onde.valores);
       if (!rows.length) {
         return NextResponse.json({ message: 'Compra não encontrada.' }, { status: 404 });
       }
 
+      const ondeItem = whereCompra(chave, 'i.');
       const [itens] = await conn.execute(
-        `SELECT i.numero_item, i.id_produto, p.produto, i.quantidade, i.valor_unitario, i.valor_desconto, i.valor_total
+        `SELECT i.numero_item, i.id_produto, p.produto, i.quantidade, i.valor_unitario, i.valor_desconto,
+                i.valor_total, i.custo_unitario, p.peso_bruto
          FROM compras_itens i
          JOIN produtos p ON p.id_produto = i.id_produto
-         WHERE i.id_compra = ?
+         WHERE ${ondeItem.sql}
          ORDER BY i.numero_item`,
-        [numId]
+        ondeItem.valores
       );
 
+      const ondeParcela = whereCompra(chave, 'cp.');
       const [parcelas] = await conn.execute(
         `SELECT cp.numero_parcela, cp.id_forma_pagamento, f.forma_pagamento, cp.dias_vencimento,
                 cp.percentual, cp.valor, DATE_FORMAT(cp.vencimento, '%Y-%m-%d') AS vencimento, cp.status
          FROM contas_pagar cp
          JOIN formas_pagamento f ON f.id_forma_pagamento = cp.id_forma_pagamento
-         WHERE cp.id_pedido_compra = ?
+         WHERE ${ondeParcela.sql}
          ORDER BY cp.numero_parcela`,
-        [numId]
+        ondeParcela.valores
       );
 
       return NextResponse.json({ ...rows[0], itens, parcelas });
@@ -133,10 +137,11 @@ export async function GET(request) {
     const termo = `%${filtro}%`;
     const [rows] = await conn.execute(
       `${selecionar}
-       WHERE c.numero_nota LIKE ? OR f.fornecedor LIKE ? OR CAST(c.id_compra AS CHAR) = ?
-       ORDER BY c.id_compra DESC
+       WHERE c.numero_nota LIKE ? OR f.fornecedor LIKE ? OR f.nome_fantasia LIKE ?
+          OR CAST(c.numero_compra AS CHAR) = ?
+       ORDER BY c.numero_compra DESC
        LIMIT 100`,
-      [termo, termo, filtro]
+      [termo, termo, termo, filtro]
     );
 
     return NextResponse.json(rows);
@@ -202,20 +207,14 @@ export async function POST(request) {
       throw new Error('As 11 tabelas envolvidas precisam existir e utilizar InnoDB.');
     }
 
-    const [indices] = await conn.execute(
-      `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+    // A chave primária de compras precisa ser a nota (sql/Migracao_2026-12-03_chave_compras.sql)
+    const [chave] = await conn.execute(
+      `SELECT GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS colunas
        FROM information_schema.STATISTICS
-       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'compras'
-       ORDER BY INDEX_NAME, SEQ_IN_INDEX`
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'compras' AND INDEX_NAME = 'PRIMARY'`
     );
-    const grupos = new Map();
-    for (const r of indices) {
-      if (Number(r.NON_UNIQUE) === 0) {
-        grupos.set(r.INDEX_NAME, [...(grupos.get(r.INDEX_NAME) || []), r.COLUMN_NAME]);
-      }
-    }
-    if (![...grupos.values()].some((cols) => cols.join(',') === 'id_fornecedor,modelo_nota,serie_nota,numero_nota')) {
-      throw new Error('Execute primeiro a migração do índice único da identificação da compra.');
+    if (chave[0]?.colunas !== 'modelo_nota,serie_nota,numero_nota,id_fornecedor') {
+      throw new Error('Execute primeiro a migração sql/Migracao_2026-12-03_chave_compras.sql (chave da compra).');
     }
 
     if (!(await temColuna(conn, 'compras_itens', 'custo_unitario')) ||
@@ -234,7 +233,7 @@ export async function POST(request) {
 
     // Nota duplicada: confere no servidor também (não depende da tela)
     const [notas] = await conn.execute(
-      `SELECT id_compra, status FROM compras
+      `SELECT status FROM compras
        WHERE id_fornecedor = ? AND modelo_nota = ? AND serie_nota = ? AND numero_nota = ?
        LIMIT 1 FOR UPDATE`,
       [fornecedorId, modelo, serie, numero]
@@ -244,8 +243,7 @@ export async function POST(request) {
       transacao = false;
       return NextResponse.json(
         {
-          message: `Já existe a compra nº ${notas[0].id_compra} com esta nota (status ${notas[0].status}).`,
-          id_compra: notas[0].id_compra,
+          message: `A nota ${modelo} / ${serie} / ${numero} deste fornecedor já foi lançada (status ${notas[0].status}).`,
           status: notas[0].status,
         },
         { status: 409 }
@@ -333,7 +331,7 @@ export async function POST(request) {
 
     const parcelas = gerarParcelas(configuracao, calculo.total, base, condicoes[0].num_parcelas);
 
-    const [result] = await conn.execute(
+    await conn.execute(
       `INSERT INTO compras (modelo_nota, serie_nota, numero_nota, data_emissao, data_entrada,
          id_fornecedor, id_funcionario, id_condicao, id_transportador, id_veiculo,
          modalidade_frete, valor_produtos, valor_frete, valor_seguro,
@@ -351,10 +349,11 @@ export async function POST(request) {
 
     for (const item of itensComCusto) {
       await conn.execute(
-        `INSERT INTO compras_itens (id_compra, numero_item, id_produto, quantidade,
-           valor_unitario, valor_desconto, valor_total, custo_unitario, preco_compra_anterior, usuario)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [result.insertId, item.numero_item, item.id_produto, item.quantidade,
+        `INSERT INTO compras_itens (modelo_nota, serie_nota, numero_nota, id_fornecedor, numero_item,
+           id_produto, quantidade, valor_unitario, valor_desconto, valor_total, custo_unitario,
+           preco_compra_anterior, usuario)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [modelo, serie, numero, fornecedorId, item.numero_item, item.id_produto, item.quantidade,
          item.valor_unitario, item.valor_desconto, valorSQL(item.total_centavos),
          item.custo_unitario, precoAnterior.get(item.id_produto), 'ADMIN']
       );
@@ -371,23 +370,34 @@ export async function POST(request) {
 
     for (const p of parcelas) {
       await conn.execute(
-        `INSERT INTO contas_pagar (id_pedido_compra, numero_parcela, id_forma_pagamento,
-           valor, vencimento, status, usuario, dias_vencimento, percentual)
-         VALUES (?, ?, ?, ?, ?, 'ABERTA', ?, ?, ?)`,
-        [result.insertId, p.numero_parcela, p.id_forma_pagamento, p.valor, p.vencimento,
+        `INSERT INTO contas_pagar (modelo_nota, serie_nota, numero_nota, id_fornecedor, numero_parcela,
+           id_forma_pagamento, valor, vencimento, status, usuario, dias_vencimento, percentual)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ABERTA', ?, ?, ?)`,
+        [modelo, serie, numero, fornecedorId, p.numero_parcela, p.id_forma_pagamento, p.valor, p.vencimento,
          'ADMIN', p.dias_vencimento, p.percentual]
       );
     }
+
+    // Número de exibição da compra que acabou de ser lançada
+    const ondeNova = whereCompra({ modelo, serie, numero, fornecedor: fornecedorId }, 'c.');
+    const [numerada] = await conn.execute(
+      `SELECT c.numero_compra FROM ${COMPRAS_NUMERADAS} c WHERE ${ondeNova.sql}`,
+      ondeNova.valores
+    );
 
     await conn.commit();
     transacao = false;
 
     return NextResponse.json(
       {
-        id_compra: result.insertId,
+        numero_compra: numerada[0]?.numero_compra ?? null,
+        modelo_nota: modelo,
+        serie_nota: serie,
+        numero_nota: numero,
+        id_fornecedor: fornecedorId,
         valor_total: valorSQL(calculo.total),
         parcelas,
-        message: 'Compra registrada e contas a pagar geradas.',
+        message: `Compra da nota ${modelo} / ${serie} / ${numero} registrada e contas a pagar geradas.`,
       },
       { status: 201 }
     );
@@ -423,35 +433,42 @@ async function temColuna(conn, tabela, coluna) {
   return rows.length > 0;
 }
 
-// Preço de compra do produto depois de cancelar a compra idCompra.
+// Itens de compra ligados à compra pela chave da nota
+const ITENS_COM_COMPRA = `FROM compras_itens i
+  JOIN compras c ON c.modelo_nota = i.modelo_nota AND c.serie_nota = i.serie_nota
+   AND c.numero_nota = i.numero_nota AND c.id_fornecedor = i.id_fornecedor`;
+
+// "Mais recente" = lançada por último (data de inclusão no sistema)
+const MAIS_RECENTE = 'ORDER BY c.data_inclusao DESC, c.data_entrada DESC, c.numero_nota DESC';
+
+// Preço de compra do produto depois de cancelar a compra (chave da nota).
 // Só muda se foi esta compra que definiu o preço atual (é a compra válida mais recente
 // do produto). Nesse caso volta para o preço da compra válida anterior; se não houver
 // nenhuma, volta para o preço que o produto tinha antes da primeira compra.
 // Devolve null quando o preço deve ficar como está.
-async function precoAposCancelamento(conn, idCompra, idProduto) {
+async function precoAposCancelamento(conn, chave, idProduto) {
+  const esta = whereCompra(chave, 'c.');
+
   const [maisNova] = await conn.execute(
-    `SELECT i.id_compra FROM compras_itens i
-     JOIN compras c ON c.id_compra = i.id_compra
-     WHERE i.id_produto = ? AND (c.status <> 'CANCELADA' OR c.id_compra = ?)
-     ORDER BY i.id_compra DESC LIMIT 1`,
-    [idProduto, idCompra]
+    `SELECT (${esta.sql}) AS eh_esta ${ITENS_COM_COMPRA}
+     WHERE i.id_produto = ? AND (c.status <> 'CANCELADA' OR (${esta.sql}))
+     ${MAIS_RECENTE} LIMIT 1`,
+    [...esta.valores, idProduto, ...esta.valores]
   );
-  if (!maisNova.length || Number(maisNova[0].id_compra) !== Number(idCompra)) return null;
+  if (!maisNova.length || !Number(maisNova[0].eh_esta)) return null;
 
   const [anterior] = await conn.execute(
-    `SELECT i.valor_unitario FROM compras_itens i
-     JOIN compras c ON c.id_compra = i.id_compra
-     WHERE i.id_produto = ? AND c.status <> 'CANCELADA' AND i.id_compra <> ?
-     ORDER BY i.id_compra DESC LIMIT 1`,
-    [idProduto, idCompra]
+    `SELECT i.valor_unitario ${ITENS_COM_COMPRA}
+     WHERE i.id_produto = ? AND c.status <> 'CANCELADA' AND NOT (${esta.sql})
+     ${MAIS_RECENTE} LIMIT 1`,
+    [idProduto, ...esta.valores]
   );
   if (anterior.length) return anterior[0].valor_unitario;
 
-  if (!(await temColuna(conn, 'compras_itens', 'preco_compra_anterior'))) return null;
-
   const [primeira] = await conn.execute(
-    `SELECT preco_compra_anterior FROM compras_itens
-     WHERE id_produto = ? ORDER BY id_compra ASC LIMIT 1`,
+    `SELECT i.preco_compra_anterior ${ITENS_COM_COMPRA}
+     WHERE i.id_produto = ?
+     ORDER BY c.data_inclusao ASC LIMIT 1`,
     [idProduto]
   );
   return primeira.length ? primeira[0].preco_compra_anterior : null;
@@ -465,15 +482,17 @@ export async function PATCH(request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const id = inteiro(searchParams.get('id'), 'Compra');
+    const chave = chaveCompra(searchParams);
+    const onde = whereCompra(chave);
+    const nota = `${chave.modelo} / ${chave.serie} / ${chave.numero}`;
 
     conn = await getConnection();
     await conn.beginTransaction();
     transacao = true;
 
     const [compras] = await conn.execute(
-      'SELECT id_compra, status FROM compras WHERE id_compra = ? FOR UPDATE',
-      [id]
+      `SELECT status FROM compras WHERE ${onde.sql} FOR UPDATE`,
+      onde.valores
     );
     if (!compras.length) {
       await desfazer(conn, transacao);
@@ -488,8 +507,8 @@ export async function PATCH(request) {
     }
 
     const [pagas] = await conn.execute(
-      "SELECT COUNT(*) AS qtd FROM contas_pagar WHERE id_pedido_compra = ? AND status = 'PAGA'",
-      [id]
+      `SELECT COUNT(*) AS qtd FROM contas_pagar WHERE ${onde.sql} AND status = 'PAGA'`,
+      onde.valores
     );
     if (Number(pagas[0].qtd) > 0) {
       await desfazer(conn, transacao);
@@ -500,16 +519,15 @@ export async function PATCH(request) {
       );
     }
 
-    const comCusto = await temColuna(conn, 'compras_itens', 'custo_unitario');
+    const ondeItem = whereCompra(chave, 'i.');
     const [itens] = await conn.execute(
-      `SELECT i.id_produto, i.quantidade, ${comCusto ? 'i.custo_unitario' : 'NULL AS custo_unitario'},
-              p.produto, p.saldo
+      `SELECT i.id_produto, i.quantidade, i.custo_unitario, p.produto, p.saldo
        FROM compras_itens i
        JOIN produtos p ON p.id_produto = i.id_produto
-       WHERE i.id_compra = ?
+       WHERE ${ondeItem.sql}
        ORDER BY i.id_produto
        FOR UPDATE`,
-      [id]
+      ondeItem.valores
     );
 
     for (const item of itens) {
@@ -532,11 +550,11 @@ export async function PATCH(request) {
         idProduto: item.id_produto,
         quantidade: item.quantidade,
         custoUnitario: item.custo_unitario,
-        idCompra: id,
+        chaveCompra: chave,
         usuario: 'ADMIN',
       });
 
-      const preco = await precoAposCancelamento(conn, id, item.id_produto);
+      const preco = await precoAposCancelamento(conn, chave, item.id_produto);
       if (preco !== null) {
         await conn.execute(
           'UPDATE produtos SET preco_compra = ? WHERE id_produto = ?',
@@ -546,18 +564,20 @@ export async function PATCH(request) {
     }
 
     await conn.execute(
-      "UPDATE contas_pagar SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP WHERE id_pedido_compra = ? AND status = 'ABERTA'",
-      ['ADMIN', id]
+      `UPDATE contas_pagar SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP
+       WHERE ${onde.sql} AND status = 'ABERTA'`,
+      ['ADMIN', ...onde.valores]
     );
     await conn.execute(
-      "UPDATE compras SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP WHERE id_compra = ?",
-      ['ADMIN', id]
+      `UPDATE compras SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP
+       WHERE ${onde.sql}`,
+      ['ADMIN', ...onde.valores]
     );
 
     await conn.commit();
     transacao = false;
 
-    return NextResponse.json({ message: 'Compra cancelada.' });
+    return NextResponse.json({ message: `Compra da nota ${nota} cancelada.` });
   } catch (error) {
     await desfazer(conn, transacao);
     console.error('Compras: cancelamento:', error);

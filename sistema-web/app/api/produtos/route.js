@@ -140,6 +140,18 @@ export async function POST(request) {
       );
     }
 
+    // Mesmo nome, mesma marca e mesma unidade = produto repetido
+    const [repetido] = await conn.execute(
+      'SELECT id_produto FROM produtos WHERE produto = ? AND id_marca = ? AND unidade = ? AND id_produto <> ? LIMIT 1',
+      [produto, id_marca, unidade, 0]
+    );
+    if (repetido.length) {
+      return NextResponse.json(
+        { message: `Já existe o produto ${produto} (${unidade}) dessa marca, com o código ${repetido[0].id_produto}.` },
+        { status: 409 }
+      );
+    }
+
     const [inserido] = await conn.execute(
       `
         INSERT INTO produtos (

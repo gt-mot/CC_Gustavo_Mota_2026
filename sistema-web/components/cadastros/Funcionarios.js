@@ -8,6 +8,7 @@ import Campo, { larguraCh } from '@/components/ui/Campo';
 import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
+import { formatarDocumento, formatarTelefone } from '@/lib/formatos';
 
 const selectStyle = {
   padding: '6px 8px', fontSize: 14, border: '1px solid #9ca3af', borderRadius: 4,
@@ -114,8 +115,8 @@ const colunasFuncionarios = [
   coluna('id_funcionario', 'ID'),
   coluna('funcionario', 'Funcionário', (r) => r.funcionario || '-'),
   coluna('cargo', 'Cargo', (r) => r.cargo || '-'),
-  coluna('cpf', 'CPF', (r) => r.cpf || '-'),
-  coluna('telefone', 'Telefone', (r) => r.telefone || '-'),
+  coluna('cpf', 'CPF', (r) => formatarDocumento(r.cpf)),
+  coluna('telefone', 'Telefone', (r) => formatarTelefone(r.telefone)),
   coluna('email', 'E-mail', (r) => r.email || '-'),
   coluna('cidade', 'Cidade', (r) => r.cidade ? `${r.cidade}${r.estado ? ` - ${r.estado}` : ''}${r.uf ? ` (${r.uf})` : ''}` : '-'),
   coluna('salario', 'Salário', (r) => formatarMoeda(r.salario)),
@@ -469,6 +470,10 @@ export default function Funcionarios({ embutido = false, onSalvo, onCancelar } =
     const confirmar = window.confirm('Deseja realmente excluir este funcionário?');
 
     if (!confirmar) return;
+
+    // a mensagem da última gravação não vale mais
+    setMensagem('');
+    setErro('');
 
     try {
       const resp = await fetch(`/api/funcionarios?id=${id}`, {

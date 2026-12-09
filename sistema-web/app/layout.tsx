@@ -45,6 +45,7 @@ const menuItems = [
   { href: "/categorias", label: "Categorias", icon: "📂" },
   { href: "/produtos", label: "Produtos", icon: "📦" },
   { href: "/compras", label: "Compras", icon: "🛒" },
+  { href: "/vendas", label: "Vendas", icon: "💰" },
 ];
 
 export default function RootLayout({
@@ -115,7 +116,7 @@ export default function RootLayout({
 
                 <p className="topbar-subtitle">
                   Cadastros de localização, pessoas, produtos,
-                  condições de pagamento e compras.
+                  condições de pagamento, compras e vendas.
                 </p>
               </div>
 

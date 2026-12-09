@@ -806,6 +806,8 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
       return;
     }
 
+    setErroModalMarca('');
+
     try {
       const id = obterIdMarca(reg);
 
@@ -856,6 +858,8 @@ export default function Produtos({ embutido = false, onSalvo, onCancelar } = {})
     ) {
       return;
     }
+
+    setErroModalCategoria('');
 
     try {
       const id = obterIdCategoria(reg);

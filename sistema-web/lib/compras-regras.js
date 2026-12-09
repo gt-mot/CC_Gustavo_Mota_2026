@@ -31,6 +31,56 @@ export function decimalEscalado(valor, casas, nome, maximo = 999999999999) {
   return numero;
 }
 
+// ----- Chave da compra -----
+// A compra não tem número próprio: é identificada pela nota do fornecedor
+// (modelo + série + número + fornecedor). É a chave primária da tabela compras.
+
+/** Lê e valida a chave (aceita os nomes da URL ou os da tabela). */
+export function chaveCompra(origem) {
+  const ler = (...nomes) => {
+    for (const n of nomes) {
+      const v = typeof origem?.get === 'function' ? origem.get(n) : origem?.[n];
+      if (v !== null && v !== undefined && String(v).trim() !== '') return String(v).trim();
+    }
+    return '';
+  };
+  const modelo = ler('modelo', 'modelo_nota');
+  const serie = ler('serie', 'serie_nota');
+  const numero = ler('numero', 'numero_nota');
+  if (!/^\d{1,2}$/.test(modelo)) throw new Error('Informe o modelo da nota (até 2 números).');
+  if (!serie || serie.length > 3) throw new Error('Informe a série da nota (até 3 caracteres).');
+  if (!/^\d{1,20}$/.test(numero)) throw new Error('Informe o número da nota (até 20 números).');
+  return { modelo, serie, numero, fornecedor: inteiro(ler('id_fornecedor', 'fornecedor'), 'Fornecedor') };
+}
+
+/** Parâmetros da URL que identificam a compra: /api/compras?{paramsCompra(registro)} */
+export function paramsCompra(registro) {
+  return new URLSearchParams({
+    modelo: registro.modelo_nota, serie: registro.serie_nota,
+    numero: registro.numero_nota, id_fornecedor: String(registro.id_fornecedor),
+  }).toString();
+}
+
+/** Mesma compra? (compara as 4 partes da chave) */
+export const mesmaCompra = (a, b) => Boolean(a && b) &&
+  String(a.modelo_nota) === String(b.modelo_nota) && String(a.serie_nota) === String(b.serie_nota) &&
+  String(a.numero_nota) === String(b.numero_nota) && String(a.id_fornecedor) === String(b.id_fornecedor);
+
+/** "55 / 1 / 18342" */
+export const descricaoNota = (r) => `${r.modelo_nota} / ${r.serie_nota} / ${r.numero_nota}`;
+
+/** "Compra nº 9 (nota 55 / 1 / 52120)" — o número é só de exibição, calculado pela API */
+export const descricaoCompra = (r) =>
+  `${r.numero_compra ? `Compra nº ${r.numero_compra} ` : 'Compra '}(nota ${descricaoNota(r)})`;
+
+/** Trecho de SQL e valores para localizar a compra pela chave (alias opcional, ex.: 'c.') */
+export function whereCompra(chave, alias = '') {
+  return {
+    sql: `${alias}modelo_nota = ? AND ${alias}serie_nota = ? AND ${alias}numero_nota = ? AND ${alias}id_fornecedor = ?`,
+    valores: [chave.modelo, chave.serie, chave.numero, chave.fornecedor],
+  };
+}
+
 export function moeda(valor, nome = 'Valor') {
   return decimalEscalado(valor, 2, nome);
 }
@@ -41,7 +91,7 @@ export function valorSQL(centavos) {
 
 export function calcularItens(itens) {
   if (!Array.isArray(itens) || !itens.length) throw new Error('Adicione pelo menos um produto.');
-  if (itens.length > 500) throw new Error('Limite de 500 itens por compra.');
+  if (itens.length > 500) throw new Error('Limite de 500 itens por nota.');
   const vistos = new Set();
   return itens.map((item, indice) => {
     const id = inteiro(item.id_produto, 'Produto');

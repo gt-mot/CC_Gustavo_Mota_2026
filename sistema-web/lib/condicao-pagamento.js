@@ -59,7 +59,7 @@ export function validarCondicao(body) {
   });
 
   if (soma !== 10000) {
-    throw new ErroValidacao(`A soma dos percentuais das parcelas deve ser 100%. Total atual: ${(soma / 100).toFixed(2)}%.`);
+    throw new ErroValidacao(`A soma dos percentuais das parcelas deve ser 100%. Total atual: ${(soma / 100).toFixed(2).replace('.', ',')}%.`);
   }
 
   return {

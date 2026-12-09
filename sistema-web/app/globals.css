@@ -71,6 +71,7 @@ body {
 /* Sidebar */
 .sidebar {
   width: 240px;
+  flex-shrink: 0; /* o menu não encolhe quando a tela tem tabela larga */
   background: linear-gradient(180deg, #0f172a, #020617);
   color: var(--sidebar-text);
   padding: 24px 20px;
@@ -169,6 +170,7 @@ body {
 /* Áreas principais */
 .main-area {
   flex: 1;
+  min-width: 0; /* tabela larga rola dentro da própria caixa em vez de alargar a página */
   display: flex;
   flex-direction: column;
   padding: 24px 28px;
@@ -236,9 +238,26 @@ body {
 /* Cards reutilizáveis para dashboard */
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
   margin-top: 16px;
+}
+
+/* Cartões do painel: mesma altura na linha e botões sempre no rodapé */
+.dashboard-grid .card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dashboard-grid .card-actions {
+  margin-top: auto;
+  padding-top: 12px;
+  justify-content: flex-start;
+}
+
+.dashboard-grid .card-actions .btn {
+  white-space: nowrap;
 }
 
 .card {
@@ -277,7 +296,9 @@ body {
 .card-actions {
   margin-top: 12px;
   display: flex;
+  flex-wrap: wrap; /* botões quebram linha em vez de sair do cartão */
   justify-content: flex-end;
+  gap: 8px;
 }
 
 /* Botões */

@@ -10,14 +10,15 @@ import { FormularioCadastro, ConsultaCadastro } from '@/components/ui/Formulario
 import { useCadastro, useOpcoes, colunasAuditoria } from '@/lib/useCadastro';
 import { buscarCep, AVISO_CONSULTANDO } from '@/lib/cep';
 import { erroCpfCnpj, erroSite, erroTelefone, limitarCnpj } from '@/lib/validacoes';
+import { formatarDocumento, formatarTelefone } from '@/lib/formatos';
 
 const colunas = [
   { id: 'id', titulo: 'ID', renderizar: (r) => r.id_transportador },
   { id: 'tipo', titulo: 'Tipo', renderizar: (r) => (r.tipo === 'F' ? 'Física' : 'Jurídica') },
   { id: 'nome', titulo: 'Nome / Razão social', renderizar: (r) => r.transportador },
-  { id: 'doc', titulo: 'CPF / CNPJ', renderizar: (r) => r.cpf || r.cnpj },
+  { id: 'doc', titulo: 'CPF / CNPJ', renderizar: (r) => formatarDocumento(r.cpf || r.cnpj) },
   { id: 'cidade', titulo: 'Cidade', renderizar: (r) => `${r.cidade}/${r.uf}` },
-  { id: 'tel', titulo: 'Telefone', renderizar: (r) => r.telefone },
+  { id: 'tel', titulo: 'Telefone', renderizar: (r) => formatarTelefone(r.telefone) },
   ...colunasAuditoria,
 ];
 

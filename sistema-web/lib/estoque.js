@@ -3,6 +3,8 @@
 // Nenhuma tela edita esses valores. Eles só mudam por aqui:
 //   - entrada()        -> compra registrada (soma saldo, recalcula custo médio, guarda último preço)
 //   - estornoEntrada() -> compra cancelada (tira do saldo e desfaz o custo médio)
+//   - saida()          -> venda registrada (tira do saldo; o custo médio NÃO muda)
+//   - estornoSaida()   -> venda cancelada (devolve ao saldo pelo custo da venda)
 //
 // Todas as funções recebem a conexão de uma transação já aberta e esperam que a linha
 // do produto já esteja travada (SELECT ... FOR UPDATE) pela rota que chamou.
@@ -99,7 +101,8 @@ export async function entrada(conn, { idProduto, quantidade, custoUnitario, prec
  * Se o saldo zerar, o custo médio volta a 0 quando o produto não tem mais nenhuma
  * compra válida; se ainda tiver, o último custo médio fica guardado como referência.
  */
-export async function estornoEntrada(conn, { idProduto, quantidade, custoUnitario, idCompra, usuario }) {
+// chaveCompra: { modelo, serie, numero, fornecedor } da compra que está sendo cancelada
+export async function estornoEntrada(conn, { idProduto, quantidade, custoUnitario, chaveCompra, usuario }) {
   const p = await lerProduto(conn, idProduto);
   const saldo = qtdInteira(p.saldo);
   const qtd = qtdInteira(quantidade);
@@ -121,16 +124,69 @@ export async function estornoEntrada(conn, { idProduto, quantidade, custoUnitari
       custoMedio = restante > 0n ? dividir(restante, saldoNovo) : 0n;
     }
   } else {
+    // Outra compra válida deste produto (qualquer nota diferente da que está sendo cancelada)
     const [outras] = await conn.execute(
-      `SELECT 1 FROM compras_itens i JOIN compras c ON c.id_compra = i.id_compra
-       WHERE i.id_produto = ? AND c.status <> 'CANCELADA' AND c.id_compra <> ? LIMIT 1`,
-      [idProduto, idCompra]
+      `SELECT 1 FROM compras_itens i
+       JOIN compras c ON c.modelo_nota = i.modelo_nota AND c.serie_nota = i.serie_nota
+        AND c.numero_nota = i.numero_nota AND c.id_fornecedor = i.id_fornecedor
+       WHERE i.id_produto = ? AND c.status <> 'CANCELADA'
+         AND NOT (c.modelo_nota = ? AND c.serie_nota = ? AND c.numero_nota = ? AND c.id_fornecedor = ?)
+       LIMIT 1`,
+      [idProduto, chaveCompra.modelo, chaveCompra.serie, chaveCompra.numero, chaveCompra.fornecedor]
     );
     if (!outras.length) custoMedio = 0n;
   }
 
   await conn.execute(
     'UPDATE produtos SET saldo = saldo - ?, custo_medio = ?, usuario = ? WHERE id_produto = ?',
+    [quantidade, custoTexto(custoMedio), usuario, idProduto]
+  );
+}
+
+/**
+ * Saída de mercadoria (venda registrada).
+ * Tira do saldo e devolve o custo médio do momento, que fica gravado no item da venda
+ * (é o custo daquela venda). O custo médio do produto não muda na saída.
+ */
+export async function saida(conn, { idProduto, quantidade, usuario }) {
+  const p = await lerProduto(conn, idProduto);
+  const saldo = qtdInteira(p.saldo);
+  const qtd = qtdInteira(quantidade);
+
+  if (qtd > saldo) {
+    throw new Error(
+      `Estoque insuficiente para o produto ${p.id_produto} - ${p.produto}. ` +
+      `Saldo atual: ${Number(p.saldo).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}; ` +
+      `quantidade pedida: ${Number(quantidade).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}.`
+    );
+  }
+
+  await conn.execute(
+    'UPDATE produtos SET saldo = saldo - ?, usuario = ? WHERE id_produto = ?',
+    [quantidade, usuario, idProduto]
+  );
+
+  return custoTexto(custoInteiro(p.custo_medio));
+}
+
+/**
+ * Estorno de saída (venda cancelada): a mercadoria volta ao estoque pelo custo
+ * que tinha quando foi vendida.
+ * Novo custo médio = (saldo × custo médio + quantidade × custo da venda) / (saldo + quantidade)
+ */
+export async function estornoSaida(conn, { idProduto, quantidade, custoUnitario, usuario }) {
+  const p = await lerProduto(conn, idProduto);
+  const saldo = qtdInteira(p.saldo);
+  const qtd = qtdInteira(quantidade);
+  const saldoNovo = saldo + qtd;
+
+  const custoMedio = dividir(
+    saldo * custoInteiro(p.custo_medio) + qtd * custoInteiro(custoUnitario),
+    saldoNovo
+  );
+
+  await conn.execute(
+    'UPDATE produtos SET saldo = saldo + ?, custo_medio = ?, usuario = ? WHERE id_produto = ?',
     [quantidade, custoTexto(custoMedio), usuario, idProduto]
   );
 }

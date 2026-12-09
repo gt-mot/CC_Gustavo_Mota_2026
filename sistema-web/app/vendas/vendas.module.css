@@ -1,0 +1,43 @@
+.secao { padding: 18px; margin: 18px 0; border: 1px solid #d1d5db; border-radius: 6px; background: #f9fafb; }
+.secao h3 { margin: 0 0 16px; font-size: 17px; color: #111827; }
+/* Campos alinhados pelo topo: o texto de ajuda embaixo de um campo não empurra os vizinhos */
+.grade { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+/* Botão solto na linha (ex.: "Adicionar produto"): desce a altura do rótulo para ficar na linha das caixas */
+.grade > button { margin-top: var(--altura-rotulo, 22px); }
+/* Cliente | Vendedor  /  Condição | Data: duas colunas iguais, caixas lado a lado */
+.gradeCabecalho { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
+.gradeCabecalho > * { min-width: 0; }
+.gradeCabecalho .selecionado { min-width: 0; }
+@media (max-width: 760px) {
+  .gradeCabecalho { grid-template-columns: minmax(0, 1fr); }
+}
+.grade > * { min-width: 0; max-width: 100%; }
+.selecionado { display: flex; flex-direction: column; gap: 4px; min-width: 260px; flex: 1 1 260px; }
+.selecionado label { font-size: 13px; font-weight: 500; color: #111111; }
+.caixaSelecao { display: flex; gap: 8px; align-items: center; }
+.caixaSelecao input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 14px; border: 1px solid #9ca3af;
+  border-radius: 4px; background: #e5e7eb; color: #111827; }
+.info { font-size: 13px; color: #374151; line-height: 1.6; }
+.info strong { color: #111827; }
+.alerta { font-size: 13px; color: #b91c1c; margin: 8px 0 0; }
+.ok { font-size: 13px; color: #166534; margin: 8px 0 0; }
+.tabela { overflow-x: auto; margin-top: 16px; }
+.tabela table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+.tabela th, .tabela td { padding: 8px 10px; border-bottom: 1px solid #d1d5db; text-align: left; white-space: nowrap; }
+.tabela th { background: #eef2f7; }
+.tabela td.num, .tabela th.num { text-align: right; }
+.vazio { color: #6b7280; text-align: center !important; padding: 20px !important; }
+.totais { display: flex; flex-wrap: wrap; gap: 24px; justify-content: flex-end; margin-top: 16px; font-size: 14px; }
+.totais div { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; color: #374151; }
+.totais strong { font-size: 17px; color: #111827; }
+.totalGeral strong { font-size: 22px; color: #1d4ed8; }
+.mensagem { padding: 12px; margin: 14px 0; border: 1px solid #93c5fd; border-radius: 5px; background: #eff6ff; color: #1e3a8a; }
+.erro { padding: 12px; margin: 14px 0; border: 1px solid #fca5a5; border-radius: 5px; background: #fef2f2; color: #991b1b; }
+.rodape { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.observacoes { width: 100%; box-sizing: border-box; min-height: 70px; padding: 8px; font-size: 14px;
+  border: 1px solid #9ca3af; border-radius: 4px; font-family: inherit; }
+.status { font-weight: 600; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+.registrada { background: #dcfce7; color: #166534; }
+.cancelada { background: #fee2e2; color: #991b1b; }
+.confirmacao { padding: 14px; margin: 14px 0; border: 1px solid #fca5a5; border-radius: 6px; background: #fff7f7; }
+.confirmacao p { margin: 0 0 10px; color: #7f1d1d; }

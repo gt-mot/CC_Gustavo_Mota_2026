@@ -1,5 +1,79 @@
 import Link from "next/link";
 
+// Cada cartão do painel: título, selo, descrição e atalhos (o último atalho fica em destaque)
+const modulos = [
+  {
+    titulo: "Localização",
+    selo: "Base",
+    descricao:
+      "Cadastros de países, estados e cidades usados por clientes, funcionários, fornecedores e transportadores.",
+    links: [
+      { href: "/paises", texto: "Países" },
+      { href: "/estados", texto: "Estados" },
+      { href: "/cidades", texto: "Cidades" },
+    ],
+  },
+  {
+    titulo: "Pessoas e empresas",
+    selo: "Cadastro",
+    descricao:
+      "Cargos, funcionários, clientes e fornecedores com endereço, documentos, limite de crédito e condição de pagamento.",
+    links: [
+      { href: "/cargos", texto: "Cargos" },
+      { href: "/funcionarios", texto: "Funcionários" },
+      { href: "/clientes", texto: "Clientes" },
+      { href: "/fornecedores", texto: "Fornecedores" },
+    ],
+  },
+  {
+    titulo: "Transporte",
+    selo: "Frete",
+    descricao:
+      "Transportadores, marcas e modelos de veículo e veículos usados no frete das compras.",
+    links: [
+      { href: "/transportadores", texto: "Transportadores" },
+      { href: "/marcas_veiculo", texto: "Marcas de veículo" },
+      { href: "/modelos", texto: "Modelos" },
+      { href: "/veiculos", texto: "Veículos" },
+    ],
+  },
+  {
+    titulo: "Pagamento",
+    selo: "Financeiro",
+    descricao:
+      "Formas de pagamento e condições com parcelas, dias de vencimento, juros, multa e desconto.",
+    links: [
+      { href: "/formas_pagamento", texto: "Formas de pagamento" },
+      { href: "/condicao_pagamento", texto: "Condições de pagamento" },
+    ],
+  },
+  {
+    titulo: "Produtos",
+    selo: "Estoque",
+    descricao:
+      "Marcas, categorias e produtos. Saldo, último preço de compra e custo médio são calculados pelas compras e vendas.",
+    links: [
+      { href: "/marcas", texto: "Marcas" },
+      { href: "/categorias", texto: "Categorias" },
+      { href: "/produtos", texto: "Produtos" },
+    ],
+  },
+  {
+    titulo: "Compras",
+    selo: "Entrada",
+    descricao:
+      "Notas de fornecedores com itens, frete, seguro e despesas. Dá entrada no estoque, recalcula o custo médio e gera as contas a pagar.",
+    links: [{ href: "/compras", texto: "Acessar compras" }],
+  },
+  {
+    titulo: "Vendas",
+    selo: "Saída",
+    descricao:
+      "Vendas para clientes ou consumidor final. Confere saldo, custo e limite de crédito, baixa o estoque e gera as contas a receber.",
+    links: [{ href: "/vendas", texto: "Acessar vendas" }],
+  },
+];
+
 export default function Home() {
   return (
     <div>
@@ -10,110 +84,35 @@ export default function Home() {
         </div>
 
         <div className="card-body">
-          Painel administrativo para cadastro de países, estados, cidades,
-          cargos, clientes, funcionários, fornecedores, marcas, categorias
-          e produtos, além do módulo de compras.
-          Utilize os atalhos abaixo para acessar rapidamente cada módulo.
+          Painel administrativo com os cadastros, as compras de fornecedores e
+          as vendas da loja. Utilize os atalhos abaixo para acessar
+          rapidamente cada módulo.
         </div>
       </div>
 
       <div className="dashboard-grid">
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Localização</span>
-            <span className="card-badge">Base</span>
+        {modulos.map((modulo) => (
+          <div className="card" key={modulo.titulo}>
+            <div className="card-header">
+              <span className="card-title">{modulo.titulo}</span>
+              <span className="card-badge">{modulo.selo}</span>
+            </div>
+
+            <div className="card-body">{modulo.descricao}</div>
+
+            <div className="card-actions">
+              {modulo.links.map((link, i) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`btn ${i === modulo.links.length - 1 ? "btn-primary" : "btn-outline"}`}
+                >
+                  {link.texto}
+                </Link>
+              ))}
+            </div>
           </div>
-
-          <div className="card-body">
-            Cadastros de países, estados e cidades usados por clientes,
-            funcionários, fornecedores e transportadores.
-          </div>
-
-          <div className="card-actions">
-            <Link href="/paises" className="btn btn-outline">
-              Países
-            </Link>
-
-            <Link href="/estados" className="btn btn-outline">
-              Estados
-            </Link>
-
-            <Link href="/cidades" className="btn btn-primary">
-              Cidades
-            </Link>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Pessoas e empresas</span>
-            <span className="card-badge">Cadastro</span>
-          </div>
-
-          <div className="card-body">
-            Clientes, funcionários e fornecedores com dados completos,
-            endereço, documentos e limites de crédito.
-          </div>
-
-          <div className="card-actions">
-            <Link href="/clientes" className="btn btn-outline">
-              Clientes
-            </Link>
-
-            <Link href="/funcionarios" className="btn btn-outline">
-              Funcionários
-            </Link>
-
-            <Link href="/fornecedores" className="btn btn-primary">
-              Fornecedores
-            </Link>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Produtos</span>
-            <span className="card-badge">Estoque</span>
-          </div>
-
-          <div className="card-body">
-            Marcas, categorias e produtos com unidade, pesos, preços,
-            saldo e demais informações para controle de vendas.
-          </div>
-
-          <div className="card-actions">
-            <Link href="/marcas" className="btn btn-outline">
-              Marcas
-            </Link>
-
-            <Link href="/categorias" className="btn btn-outline">
-              Categorias
-            </Link>
-
-            <Link href="/produtos" className="btn btn-primary">
-              Produtos
-            </Link>
-          </div>
-        </div>
-
-        <div className="card">
-          <div className="card-header">
-            <span className="card-title">Compras</span>
-            <span className="card-badge">Em desenvolvimento</span>
-          </div>
-
-          <div className="card-body">
-            Interface de compras de fornecedores com dados da nota,
-            produtos, quantidades, valores, transporte e pagamento.
-            A gravação no banco será integrada na próxima etapa.
-          </div>
-
-          <div className="card-actions">
-            <Link href="/compras" className="btn btn-primary">
-              Acessar compras
-            </Link>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );

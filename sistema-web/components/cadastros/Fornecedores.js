@@ -9,6 +9,7 @@ import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
 import CondicaoPagamento from '@/components/cadastros/CondicaoPagamento';
+import { formatarDocumento, formatarTelefone } from '@/lib/formatos';
 
 const selectStyle = {
   padding: '6px 8px', fontSize: 14, border: '1px solid #9ca3af', borderRadius: 4,
@@ -101,9 +102,9 @@ const colunasFornecedores = [
   { id: 'fornecedor', titulo: 'Razão Social', renderizar: (r) => r.fornecedor },
   { id: 'fantasia', titulo: 'Nome Fantasia', renderizar: (r) => r.nome_fantasia ?? r.nomefantasia ?? '-' },
   { id: 'tipo', titulo: 'Tipo', renderizar: (r) => r.tipo === 'F' ? 'Física' : 'Jurídica' },
-  { id: 'documento', titulo: 'CPF/CNPJ', renderizar: (r) => r.cpf || r.cnpj || '-' },
+  { id: 'documento', titulo: 'CPF/CNPJ', renderizar: (r) => formatarDocumento(r.cpf || r.cnpj) },
   { id: 'cidade', titulo: 'Cidade', renderizar: (r) => r.cidade ? `${r.cidade}${r.estado ? ` - ${r.estado}` : ''}${r.uf ? ` (${r.uf})` : ''}` : '-' },
-  { id: 'telefone', titulo: 'Telefone', renderizar: (r) => r.telefone || '-' },
+  { id: 'telefone', titulo: 'Telefone', renderizar: (r) => formatarTelefone(r.telefone) },
   { id: 'email', titulo: 'E-mail', renderizar: (r) => r.email || '-' },
   { id: 'limite', titulo: 'Limite crédito', renderizar: (r) => formatarMoeda(r.limiteCredito) },
   { id: 'inclusao', titulo: 'Data inclusão', renderizar: (r) => formatarDataSimples(r.data_inclusao ?? r.datainclusao) },
@@ -434,6 +435,10 @@ export default function Fornecedores({ embutido = false, onSalvo, onCancelar } =
 
   async function excluirFornecedor(reg) {
     if (!confirm(`Confirma excluir o fornecedor "${reg.fornecedor}"?`)) return;
+
+    // a mensagem da última gravação não vale mais
+    setMensagem('');
+    setErro('');
 
     try {
       const resp = await fetch(`/api/fornecedores/${reg.id_fornecedor ?? reg.idfornecedor}`, {

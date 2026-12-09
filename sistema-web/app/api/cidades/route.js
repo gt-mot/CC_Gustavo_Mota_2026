@@ -16,11 +16,13 @@ export async function GET() {
          c.ddd,
          e.estado,
          e.uf,
+         p.pais,
          c.data_inclusao,
          c.data_alteracao,
          c.usuario
        FROM cidades c
        INNER JOIN estados e ON e.id_estado = c.id_estado
+       INNER JOIN paises p ON p.id_pais = e.id_pais
        ORDER BY c.cidade`
     );
 

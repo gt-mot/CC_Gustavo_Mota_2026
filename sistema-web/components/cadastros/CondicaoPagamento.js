@@ -302,10 +302,10 @@ export default function CondicaoPagamento({
   );
 
   const totalPercentualFormatado =
-    totalPercentualArredondado.toFixed(2);
+    totalPercentualArredondado.toFixed(2).replace('.', ',');
 
   const diferencaPercentualFormatada =
-    Math.abs(diferencaPercentual).toFixed(2);
+    Math.abs(diferencaPercentual).toFixed(2).replace('.', ',');
 
   async function avisarAtualizacao(evento) {
     if (!onAtualizar) return;
@@ -518,7 +518,30 @@ export default function CondicaoPagamento({
     );
   }
 
+  // O campo "Número de parcelas" e a tabela andam juntos:
+  // mudar o número monta a tabela (30, 60, 90... dias e percentuais iguais que somam 100%),
+  // e adicionar/remover linhas atualiza o número.
+  function mudarNumParcelas(valor) {
+    setNumParcelas(valor);
+    const n = Number(valor);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_PARCELAS) return;
+
+    setParcelas((anteriores) => {
+      if (anteriores.length === n) return anteriores;
+      const forma = anteriores[0]?.id_forma_pagamento || '';
+      // percentual em centésimos para fechar 100,00% exatos (a diferença vai na última)
+      const base = Math.floor(10000 / n);
+      return Array.from({ length: n }, (_, i) => ({
+        numero_parcela: i + 1,
+        dias_vencimento: n === 1 ? Number(anteriores[0]?.dias_vencimento ?? 0) : 30 * (i + 1),
+        percentual: (i === n - 1 ? 10000 - base * (n - 1) : base) / 100,
+        id_forma_pagamento: forma,
+      }));
+    });
+  }
+
   function adicionarParcela() {
+    if (parcelas.length < MAX_PARCELAS) setNumParcelas(parcelas.length + 1);
     setParcelas((anteriores) => {
       if (anteriores.length >= MAX_PARCELAS) return anteriores;
       const proximoNumero =
@@ -542,6 +565,7 @@ export default function CondicaoPagamento({
   }
 
   function removerParcela(index) {
+    if (parcelas.length > 1) setNumParcelas(parcelas.length - 1);
     setParcelas((anteriores) => {
       if (anteriores.length <= 1) return anteriores;
 
@@ -603,11 +627,11 @@ export default function CondicaoPagamento({
     if (totalArredondado !== 100) {
       if (totalArredondado > 100) {
         setErro(
-          `A soma dos percentuais das parcelas ultrapassou 100%. Total atual: ${totalArredondado.toFixed(2)}%.`
+          `A soma dos percentuais das parcelas ultrapassou 100%. Total atual: ${totalArredondado.toFixed(2).replace('.', ',')}%.`
         );
       } else {
         setErro(
-          `A soma dos percentuais das parcelas não fechou 100%. Total atual: ${totalArredondado.toFixed(2)}%.`
+          `A soma dos percentuais das parcelas não fechou 100%. Total atual: ${totalArredondado.toFixed(2).replace('.', ',')}%.`
         );
       }
 
@@ -1115,7 +1139,7 @@ export default function CondicaoPagamento({
                   min={1}
                   max={MAX_PARCELAS}
                   value={numParcelas}
-                  onChange={(e) => setNumParcelas(e.target.value)}
+                  onChange={(e) => mudarNumParcelas(e.target.value)}
                 />
               </div>
 

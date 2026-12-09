@@ -346,7 +346,7 @@ export default function CidadesPage() {
               color: '#6b7280',
             }}
           >
-            Campos marcados com
+            Campos marcados com{' '}
             <span
               aria-hidden="true"
               style={requiredMarkStyle}
@@ -411,7 +411,7 @@ export default function CidadesPage() {
                   fontWeight: 500,
                 }}
               >
-                Estado
+                Estado{' '}
                 <span
                   aria-hidden="true"
                   style={requiredMarkStyle}

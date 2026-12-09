@@ -22,7 +22,8 @@ const colunas = [
 
 const VAZIO = { veiculo: '', placa: '', id_estado: '', codigo_antt: '', id_modelo: '', id_transportador: '' };
 
-export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {}) {
+// iniciais: valores que o formulário novo já traz (ex.: a transportadora escolhida na compra)
+export default function Veiculos({ embutido = false, onSalvo, onCancelar, iniciais } = {}) {
   const cadastro = useCadastro('/api/veiculos');
   const estados = useOpcoes('estados');
   const modelos = useOpcoes('modelos');
@@ -30,7 +31,7 @@ export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {})
   const transportadores = useOpcoes('transportadores');
   const [aberto, setAberto] = useState(embutido);
   const [idEdicao, setIdEdicao] = useState(null);
-  const [form, setForm] = useState(VAZIO);
+  const [form, setForm] = useState({ ...VAZIO, ...iniciais });
   const [erro, setErro] = useState('');
 
   const definir = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }));
@@ -45,7 +46,7 @@ export default function Veiculos({ embutido = false, onSalvo, onCancelar } = {})
       codigo_antt: reg.codigo_antt,
       id_modelo: String(reg.id_modelo),
       id_transportador: reg.id_transportador ? String(reg.id_transportador) : '',
-    } : VAZIO);
+    } : { ...VAZIO, ...iniciais });
     setErro('');
     setAberto(true);
   }

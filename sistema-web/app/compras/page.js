@@ -13,9 +13,13 @@ import {
   gerarParcelas,
   validarDatas,
   moeda,
+  decimalEscalado,
   MODALIDADES_FRETE,
   modalidadeExibida,
   problemaTransporte,
+  paramsCompra,
+  mesmaCompra,
+  descricaoCompra,
 } from '@/lib/compras-regras';
 
 import Fornecedores from '@/components/cadastros/Fornecedores';
@@ -55,7 +59,8 @@ const itemInicial = () => ({
   produto: null,
   quantidade: '1',
   valor_unitario: '',
-  valor_desconto: '0.00',
+  // desconto digitado POR UNIDADE; o desconto da linha (valor_desconto) é quantidade x este valor
+  desconto_unitario: '0.00',
   // true quando o valor unitário veio do cadastro do produto (o usuário ainda não mexeu)
   precoAutomatico: false,
 });
@@ -139,11 +144,13 @@ function Secao({ titulo, children }) {
   );
 }
 
+// A compra é identificada pela nota (modelo / série / número + fornecedor).
+// "Nº" é só de exibição: a ordem de lançamento, calculada pela API (não existe no banco).
 const colunasCompras = [
   {
-    id: 'id_compra',
-    titulo: 'ID',
-    renderizar: (registro) => registro.id_compra,
+    id: 'numero_compra',
+    titulo: 'Nº',
+    renderizar: (registro) => registro.numero_compra,
   },
   {
     id: 'nota',
@@ -516,7 +523,14 @@ export default function ComprasPage() {
       setBuscando(false);
 
       const registro = rows.find((r) => String(r.id) === String(id));
-      if (registro) await selecionar(registro);
+      if (registro) {
+        await selecionar(registro);
+      } else if (modal === 'veiculos') {
+        // salvo com outra transportadora (ou frota própria): não serve para esta compra
+        setErroBusca(
+          'O veículo foi cadastrado, mas é de outra transportadora (ou da frota própria) e não pode ser usado com o transportador desta compra.'
+        );
+      }
     } catch (e) {
       if (versao === requisicaoBusca.current) {
         setErroBusca(e.message);
@@ -664,19 +678,26 @@ export default function ComprasPage() {
       const nova = {
         id_produto: item.produto.id,
         produto: item.produto.nome,
+        peso_bruto: item.produto.peso_bruto,
         quantidade,
         valor_unitario: unitario,
-        valor_desconto: String(item.valor_desconto ?? '').trim() || '0',
       };
 
-      // Formato e limites de quantidade e valor; depois o desconto contra o valor do item
-      const [linha] = calcularItens([{ ...nova, valor_desconto: '0' }]);
-      const desconto = moeda(nova.valor_desconto, 'Desconto');
-      if (desconto >= linha.bruto_centavos) {
+      // Formato e limites de quantidade e valor
+      calcularItens([{ ...nova, valor_desconto: '0' }]);
+
+      // Desconto por unidade: menor que o valor unitário; o da linha = quantidade x desconto por unidade
+      const descontoUnitario = moeda(String(item.desconto_unitario ?? '').trim() || '0', 'Desconto por unidade');
+      const unitarioCentavos = moeda(unitario, 'Valor unitário');
+      if (descontoUnitario >= unitarioCentavos) {
         throw new Error(
-          `O desconto não pode ser igual ou maior que o valor do item (${dinheiro(linha.bruto_centavos / 100)}).`
+          `O desconto por unidade deve ser menor que o valor unitário (${dinheiro(unitarioCentavos / 100)}).`
         );
       }
+      const quantidadeCentesimos = decimalEscalado(quantidade, 2, 'Quantidade');
+      const descontoLinha = Math.round((quantidadeCentesimos * descontoUnitario) / 100);
+      nova.desconto_unitario = descontoUnitario / 100;
+      nova.valor_desconto = (descontoLinha / 100).toFixed(2);
 
       // Confere a compra inteira com o novo item (limite de itens, total)
       calcularItens([...itens, nova]);
@@ -752,7 +773,7 @@ export default function ComprasPage() {
     setModo('cadastro');
   }
 
-  async function abrirCompra(id) {
+  async function abrirCompra(registro) {
     const possuiPreenchimento =
       itens.length ||
       fornecedor ||
@@ -773,7 +794,7 @@ export default function ComprasPage() {
     setErro('');
 
     try {
-      const compra = await requisicao(`/api/compras?id=${id}`);
+      const compra = await requisicao(`/api/compras?${paramsCompra(registro)}`);
 
       setDados({
         ...inicial(),
@@ -828,11 +849,9 @@ export default function ComprasPage() {
   }
 
   async function cancelarCompra(registro) {
-    const descricao = `${registro.modelo_nota} / ${registro.serie_nota} / ${registro.numero_nota}`;
-
     if (
       !window.confirm(
-        `Cancelar a compra nº ${registro.id_compra} (nota ${descricao})?\n\n` +
+        `Cancelar a ${descricaoCompra(registro).replace('Compra', 'compra')} de ${registro.fornecedor}?\n\n` +
           'O estoque dos produtos será estornado e as contas a pagar serão canceladas.'
       )
     ) {
@@ -844,17 +863,17 @@ export default function ComprasPage() {
     setMensagem('');
 
     try {
-      await requisicao(`/api/compras?id=${registro.id_compra}`, {
+      await requisicao(`/api/compras?${paramsCompra(registro)}`, {
         method: 'PATCH',
       });
 
       // Recarrega do servidor: status, última alteração, usuário e parcelas atualizados
-      if (salva && salva.id_compra === registro.id_compra) {
-        setSalva(await requisicao(`/api/compras?id=${registro.id_compra}`));
+      if (mesmaCompra(salva, registro)) {
+        setSalva(await requisicao(`/api/compras?${paramsCompra(registro)}`));
       }
 
       if (modo === 'consulta') await consultarCompras(filtro);
-      setMensagem(`Compra nº ${registro.id_compra} cancelada.`);
+      setMensagem(`${descricaoCompra(registro)} cancelada.`);
     } catch (e) {
       setErro(e.message);
     } finally {
@@ -887,7 +906,7 @@ export default function ComprasPage() {
 
       if (notaDuplicada) {
         throw new Error(
-          `Esta nota já foi lançada na compra nº ${notaDuplicada.id_compra}.`
+          'Esta nota deste fornecedor já foi lançada.'
         );
       }
 
@@ -981,7 +1000,7 @@ export default function ComprasPage() {
       }));
 
       setMensagem(
-        `Compra nº ${retorno.id_compra} registrada. ${retorno.parcelas.length} conta(s) a pagar gerada(s).`
+        `${descricaoCompra(retorno)} registrada. ${retorno.parcelas.length} conta(s) a pagar gerada(s).`
       );
     } catch (e) {
       setErro(e.message);
@@ -1079,8 +1098,18 @@ export default function ComprasPage() {
       renderizar: (registro) => dinheiro(registro.valor_unitario),
     },
     {
+      id: 'desconto_unitario',
+      titulo: 'Desc. por unidade',
+      // compra salva: o banco guarda o desconto da linha, então divide pela quantidade
+      renderizar: (registro) =>
+        dinheiro(
+          registro.desconto_unitario ??
+            Number(registro.valor_desconto || 0) / Number(registro.quantidade || 1)
+        ),
+    },
+    {
       id: 'desconto',
-      titulo: 'Desconto',
+      titulo: 'Desconto total',
       renderizar: (registro) =>
         dinheiro(
           salva
@@ -1104,6 +1133,11 @@ export default function ComprasPage() {
   const descontoItens = salva
     ? itens.reduce((soma, registro) => soma + Number(registro.valor_desconto || 0), 0)
     : listaItens.reduce((soma, registro) => soma + registro.desconto_centavos, 0) / 100;
+  // Peso bruto total da carga (quantidade x peso bruto do cadastro), só para conferir o frete
+  const pesoBrutoTotal = listaItens.reduce(
+    (soma, registro) => soma + Number(registro.quantidade || 0) * Number(registro.peso_bruto || 0),
+    0
+  );
   const totalProdutos = salva
     ? Number(dados.valor_produtos || 0)
     : listaItens.reduce((soma, registro) => soma + registro.bruto_centavos, 0) / 100;
@@ -1260,7 +1294,7 @@ export default function ComprasPage() {
               titulo="Compras cadastradas"
               colunas={colunasCompras}
               dados={lista}
-              chaveLinha={(registro) => registro.id_compra}
+              chaveLinha={(registro) => paramsCompra(registro)}
               mensagemVazia={
                 ocupado || !listaCarregada
                   ? 'Carregando...'
@@ -1272,7 +1306,7 @@ export default function ComprasPage() {
                     type="button"
                     tamanho="pequeno"
                     disabled={ocupado}
-                    onClick={() => abrirCompra(registro.id_compra)}
+                    onClick={() => abrirCompra(registro)}
                   >
                     Consultar
                   </Botao>
@@ -1299,7 +1333,7 @@ export default function ComprasPage() {
             <div className={s.cabecalho}>
               <span>
                 {salva
-                  ? `Compra nº ${salva.id_compra}`
+                  ? descricaoCompra(salva)
                   : 'Nova compra'}
               </span>
 
@@ -1361,7 +1395,7 @@ export default function ComprasPage() {
 
               {notaDuplicada && (
                 <div role="alert" className={`${s.mensagem} ${s.erro}`}>
-                  Já existe a compra nº {notaDuplicada.id_compra} com esta nota
+                  Esta nota deste fornecedor já foi lançada
                   {notaDuplicada.status ? ` (status ${notaDuplicada.status})` : ''}.
                   Altere o modelo, a série, o número ou o fornecedor.
                 </div>
@@ -1418,8 +1452,8 @@ export default function ComprasPage() {
 
               {notaDuplicada && (
                 <p className={s.ajuda}>
-                  Datas bloqueadas: já existe a compra nº {notaDuplicada.id_compra} com
-                  esta nota. Altere a identificação da compra para continuar.
+                  Datas bloqueadas: esta nota deste fornecedor já foi lançada.
+                  Altere a identificação da compra para continuar.
                 </p>
               )}
 
@@ -1485,15 +1519,15 @@ export default function ComprasPage() {
                     />
 
                     <Campo
-                      rotulo="Desconto do item (R$)"
+                      rotulo="Desconto por unidade (R$)"
                       id="desconto-item" maxCh={16}
-                      aria-label="Desconto do item"
+                      aria-label="Desconto por unidade"
                       type="number"
                       min="0"
-                      max="9999999999.99"
+                      max="99999999.99"
                       step="0.01"
-                      value={item.valor_desconto}
-                      onChange={(e) => alterarItem('valor_desconto', e.target.value)}
+                      value={item.desconto_unitario}
+                      onChange={(e) => alterarItem('desconto_unitario', e.target.value)}
                       disabled={bloqueado}
                     />
 
@@ -1623,6 +1657,14 @@ export default function ComprasPage() {
                   aria-label="Desconto dos itens"
                   readOnly
                   value={dinheiro(descontoItens)}
+                />
+
+                <Campo
+                  rotulo="Peso bruto total (kg)"
+                  id="peso-bruto-total" maxCh={16}
+                  aria-label="Peso bruto total"
+                  readOnly
+                  value={pesoBrutoTotal.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
                 />
 
                 {[
@@ -1843,6 +1885,10 @@ export default function ComprasPage() {
               return (
                 <Cadastro
                   embutido
+                  // o veículo novo já vem com a transportadora da compra
+                  iniciais={modal === 'veiculos' && transportador
+                    ? { id_transportador: String(transportador.id) }
+                    : undefined}
                   onSalvo={selecionarCadastrado}
                   onCancelar={() => setCadastroModal(false)}
                 />

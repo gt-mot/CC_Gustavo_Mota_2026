@@ -9,6 +9,7 @@ import CampoMoeda, { numeroMoeda } from '@/components/ui/CampoMoeda';
 import PainelCadastro from '@/components/ui/PainelCadastro';
 import Tabela from '@/components/ui/Tabela';
 import CondicaoPagamento from '@/components/cadastros/CondicaoPagamento';
+import { formatarDocumento, formatarTelefone } from '@/lib/formatos';
 
 const selectStyle = {
   padding: '6px 8px',
@@ -166,9 +167,9 @@ const colunasClientes = [
   { id: 'id', titulo: 'ID', renderizar: idCliente },
   { id: 'cliente', titulo: 'Nome', renderizar: (c) => c.cliente },
   { id: 'tipo', titulo: 'Tipo', renderizar: (c) => c.tipo === 'J' ? 'Jurídica' : 'Física' },
-  { id: 'documento', titulo: 'CPF/CNPJ', renderizar: (c) => c.cpf || c.cnpj || '-' },
+  { id: 'documento', titulo: 'CPF/CNPJ', renderizar: (c) => formatarDocumento(c.cpf || c.cnpj) },
   { id: 'cidade', titulo: 'Cidade', renderizar: (c) => c.cidade ? `${c.cidade} - ${c.estado} (${c.uf})` : '-' },
-  { id: 'telefone', titulo: 'Telefone', renderizar: (c) => c.telefone || '-' },
+  { id: 'telefone', titulo: 'Telefone', renderizar: (c) => formatarTelefone(c.telefone) },
   { id: 'email', titulo: 'E-mail', renderizar: (c) => c.email || '-' },
   { id: 'limite', titulo: 'Limite crédito', renderizar: (c) => formatarMoeda(c.limiteCredito) },
   { id: 'inclusao', titulo: 'Data inclusão', renderizar: (c) => formatarDataSimples(c.data_inclusao ?? c.datainclusao) },
@@ -1330,7 +1331,7 @@ export default function ClientesPage() {
                   value={email} onChange={(e) => setEmail(e.target.value)} />
               </div>
               <div className="c-2">
-                <Campo rotulo="Data de nascimento" id="datanascimento" type="date" maxCh={10} min="1900-01-01" max={hojeISO()}
+                <Campo rotulo={tipo === 'J' ? 'Data de fundação' : 'Data de nascimento'} id="datanascimento" type="date" maxCh={10} min="1900-01-01" max={hojeISO()}
                   value={datanascimento} onChange={(e) => setDatanascimento(e.target.value)} />
               </div>
               <div className="c-3">

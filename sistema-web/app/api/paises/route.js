@@ -2,11 +2,15 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 
-export async function GET() {
+export async function GET(request) {
   let conn;
 
   try {
     conn = await getConnection();
+
+    // Pesquisa da tela: procura o texto no país, sigla, DDI, moeda ou usuário
+    const filtro = new URL(request.url).searchParams.get('filtro')?.trim() || '';
+    const like = `%${filtro}%`;
 
     const [rows] = await conn.execute(
       `SELECT 
@@ -19,7 +23,10 @@ export async function GET() {
         data_alteracao,
         usuario
        FROM paises
-       ORDER BY pais`
+       WHERE ? = ''
+          OR pais LIKE ? OR sigla LIKE ? OR ddi LIKE ? OR moeda LIKE ? OR usuario LIKE ?
+       ORDER BY pais`,
+      [filtro, like, like, like, like, like]
     );
 
     return NextResponse.json(rows, { status: 200 });
