@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import { ErroValidacao, texto, uf as validarUf } from '@/lib/validacoes';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function PUT(request, context) {
   let conn;
@@ -14,7 +15,7 @@ export async function PUT(request, context) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
     const { estado, uf, id_pais, usuario } = body;
 
     if (!estado || !uf || !id_pais) {

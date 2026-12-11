@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +44,7 @@ export async function PUT(request, context) {
     let body;
 
     try {
-      body = await request.json();
+      body = await corpoComUsuario(request);
     } catch {
       return NextResponse.json(
         {

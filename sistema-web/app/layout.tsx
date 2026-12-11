@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import BotaoSair from "@/components/ui/BotaoSair";
+import { COOKIE_SESSAO, lerToken } from "@/lib/sessao";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -48,11 +51,30 @@ const menuItems = [
   { href: "/vendas", label: "Vendas", icon: "💰" },
 ];
 
-export default function RootLayout({
+// Só aparece para o perfil ADMIN
+const menuAdmin = [{ href: "/usuarios", label: "Usuários", icon: "🔐" }];
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Sessão do cookie (o proxy.js já barrou quem não entrou)
+  const sessao = lerToken((await cookies()).get(COOKIE_SESSAO)?.value);
+  const fontes = `${geistSans.variable} ${geistMono.variable}`;
+
+  // Sem sessão (tela de login) ou com troca de senha obrigatória: só a tela, sem menu
+  if (!sessao || sessao.trocar) {
+    return (
+      <html lang="pt-BR" className={fontes}>
+        <body>{children}</body>
+      </html>
+    );
+  }
+
+  const itens = sessao.perfil === "ADMIN" ? [...menuItems, ...menuAdmin] : menuItems;
+  const perfilTexto = sessao.perfil === "ADMIN" ? "Administrador" : "Usuário";
+
   return (
     <html
       lang="pt-BR"
@@ -79,7 +101,7 @@ export default function RootLayout({
               className="sidebar-nav"
               aria-label="Menu principal"
             >
-              {menuItems.map((item) => (
+              {itens.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
@@ -101,7 +123,7 @@ export default function RootLayout({
 
             <div className="sidebar-footer">
               <span className="sidebar-footer-text">
-                Usuário: ADMIN
+                Usuário: {sessao.login}
               </span>
             </div>
           </aside>
@@ -121,14 +143,19 @@ export default function RootLayout({
               </div>
 
               <div className="topbar-user">
-                <span className="user-avatar">A</span>
+                <span className="user-avatar">
+                  {String(sessao.nome || sessao.login).charAt(0)}
+                </span>
 
                 <div className="user-info">
-                  <span className="user-name">ADMIN</span>
-                  <span className="user-role">
-                    Operador do sistema
-                  </span>
+                  <span className="user-name">{sessao.nome}</span>
+                  <span className="user-role">{perfilTexto}</span>
+                  <Link href="/trocar-senha" className="user-link">
+                    Trocar senha
+                  </Link>
                 </div>
+
+                <BotaoSair />
               </div>
             </header>
 

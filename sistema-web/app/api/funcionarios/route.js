@@ -5,6 +5,7 @@ import {
   cpfValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
   erroIdadeMinima, erroTelefone, erroTamanhos,
 } from '@/lib/validacoes';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request) {
   let connection;
@@ -87,7 +88,7 @@ export async function POST(request) {
   try {
     connection = await getConnection();
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const {
       funcionario,
@@ -286,7 +287,7 @@ export async function PUT(request) {
   try {
     connection = await getConnection();
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const {
       id_funcionario,

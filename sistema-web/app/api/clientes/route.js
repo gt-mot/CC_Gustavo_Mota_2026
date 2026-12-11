@@ -5,6 +5,7 @@ import {
   cpfValido, cnpjValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
   erroTelefone, erroTamanhos, somenteDigitos, normalizarCnpj,
 } from '@/lib/validacoes';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request) {
   let conn;
@@ -88,7 +89,7 @@ export async function POST(request) {
   let conn;
 
   try {
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const tipo = body?.tipo?.trim();
     const cliente = body?.cliente?.trim();

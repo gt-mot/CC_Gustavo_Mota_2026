@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { ErroValidacao } from '@/lib/validacoes';
+import { corpoComUsuario } from '@/lib/sessao';
 
 const json = (corpo, status = 200) => NextResponse.json(corpo, { status });
 
@@ -15,7 +16,8 @@ async function fecharConexao(conn) {
 
 async function lerCorpo(request) {
   try {
-    return await request.json();
+    // o campo "usuario" passa a ser sempre o usuário logado
+    return await corpoComUsuario(request);
   } catch {
     throw new ErroValidacao('Envie os dados em JSON válido.');
   }

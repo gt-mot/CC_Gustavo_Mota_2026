@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import { validarCondicao, gravarParcelas } from '@/lib/condicao-pagamento';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request) {
   let conn;
@@ -61,7 +62,7 @@ export async function POST(request) {
   let transacao = false;
 
   try {
-    const dados = validarCondicao(await request.json());
+    const dados = validarCondicao(await corpoComUsuario(request));
 
     conn = await getConnection();
 

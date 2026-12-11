@@ -3,6 +3,7 @@ import { getConnection } from '@/lib/db';
 import { inteiro, calcularItens, gerarParcelas, valorSQL, hojeBrasil } from '@/lib/compras-regras';
 import { condicaoAVista, valorAPrazoCentavos, custoItemCentavos, reais } from '@/lib/vendas-regras';
 import { saida, estornoSaida } from '@/lib/estoque';
+import { usuarioDaRequisicao } from '@/lib/sessao';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,6 @@ export const dynamic = 'force-dynamic';
 //   5. Cancelamento devolve ao estoque e cancela as parcelas em aberto
 //      (bloqueado se alguma parcela já foi recebida).
 
-const USUARIO = 'ADMIN';
 
 const selecionar = `SELECT v.id_venda, DATE_FORMAT(v.data_venda, '%Y-%m-%d') AS data_venda,
   v.id_cliente, COALESCE(c.cliente, 'CONSUMIDOR FINAL') AS cliente,
@@ -120,6 +120,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const USUARIO = usuarioDaRequisicao(request);
   let conn;
   let transacao = false;
 
@@ -321,6 +322,7 @@ export async function POST(request) {
 // Cancela a venda: devolve os produtos ao estoque e cancela as parcelas em aberto.
 // A venda e os itens continuam gravados, com status CANCELADA.
 export async function PATCH(request) {
+  const USUARIO = usuarioDaRequisicao(request);
   let conn;
   let transacao = false;
 

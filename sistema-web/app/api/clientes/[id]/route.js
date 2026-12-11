@@ -5,6 +5,7 @@ import {
   cpfValido, cnpjValido, erroNaoNegativo, erroData, erroCep, primeiroErro,
   erroTelefone, erroTamanhos, somenteDigitos, normalizarCnpj,
 } from '@/lib/validacoes';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request, { params }) {
   let conn;
@@ -77,7 +78,7 @@ export async function PUT(request, { params }) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const tipo = body?.tipo?.trim();
     const cliente = body?.cliente?.trim().toUpperCase();

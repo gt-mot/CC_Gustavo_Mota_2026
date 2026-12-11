@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,7 +54,7 @@ export async function POST(request) {
   let conn;
 
   try {
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
     const { cargo, usuario } = body;
 
     if (!cargo || !cargo.trim()) {

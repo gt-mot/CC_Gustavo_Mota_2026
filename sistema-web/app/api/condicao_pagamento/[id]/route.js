@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import { validarCondicao, gravarParcelas } from '@/lib/condicao-pagamento';
+import { corpoComUsuario } from '@/lib/sessao';
 
 // Atualiza a condição e regrava as parcelas na mesma transação
 export async function PUT(request, context) {
@@ -16,7 +17,7 @@ export async function PUT(request, context) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const dados = validarCondicao(await request.json());
+    const dados = validarCondicao(await corpoComUsuario(request));
 
     conn = await getConnection();
 

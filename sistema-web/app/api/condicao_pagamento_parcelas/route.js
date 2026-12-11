@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
 import { MAX_DIAS, MAX_PARCELAS } from '@/lib/condicao-pagamento';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request) {
   let conn;
@@ -52,7 +53,7 @@ export async function POST(request) {
   let transacao = false;
 
   try {
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const id_condicao = Number(body?.id_condicao || 0);
     const usuario = String(body?.usuario || 'ADMIN').trim().toUpperCase();

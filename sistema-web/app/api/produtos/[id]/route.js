@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { erroNaoNegativo, primeiroErro } from '@/lib/validacoes';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET(request, context) {
   let conn;
@@ -68,7 +69,7 @@ export async function PUT(request, context) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const produto = String(body?.produto ?? '').trim().toUpperCase();
     const unidade = String(body?.unidade ?? '').trim().toUpperCase();

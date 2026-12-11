@@ -4,6 +4,7 @@ import {
   cpfValido, cnpjValido, erroSite, erroTelefone, erroTamanhos, normalizarCnpj,
 } from '@/lib/validacoes';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { corpoComUsuario } from '@/lib/sessao';
 
 function somenteNumeros(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -88,7 +89,7 @@ export async function POST(request) {
   let conn;
 
   try {
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const tipo = String(body?.tipo || '').trim().toUpperCase();
     const fornecedor = String(body?.fornecedor || '').trim().toUpperCase();

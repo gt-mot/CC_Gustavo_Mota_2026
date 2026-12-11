@@ -4,6 +4,7 @@ import {
   cpfValido, cnpjValido, erroSite, erroTelefone, erroTamanhos, normalizarCnpj,
 } from '@/lib/validacoes';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { corpoComUsuario } from '@/lib/sessao';
 
 function somenteNumeros(valor) {
   return String(valor || '').replace(/\D/g, '');
@@ -20,7 +21,7 @@ export async function PUT(request, context) {
       return NextResponse.json({ message: 'ID inválido.' }, { status: 400 });
     }
 
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const tipo = String(body?.tipo || '').trim().toUpperCase();
     const fornecedor = String(body?.fornecedor || '').trim().toUpperCase();

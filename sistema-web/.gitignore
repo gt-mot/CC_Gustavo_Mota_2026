@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# senhas dos usuários de teste (só no PC, nunca no GitHub)
+USUARIOS_DE_TESTE.md

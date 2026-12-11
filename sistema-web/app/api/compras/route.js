@@ -5,6 +5,7 @@ import {
   chaveCompra, whereCompra,
 } from '@/lib/compras-regras';
 import { ratearCustoItens, entrada, estornoEntrada } from '@/lib/estoque';
+import { usuarioDaRequisicao } from '@/lib/sessao';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -157,6 +158,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
+  const usuarioAtual = usuarioDaRequisicao(request);
   let conn;
   let transacao = false;
 
@@ -343,7 +345,7 @@ export async function POST(request) {
         modalidade,
         valorSQL(calculo.produtos), valorSQL(calculo.frete), valorSQL(calculo.seguro),
         valorSQL(calculo.despesas), valorSQL(calculo.desconto), valorSQL(calculo.total),
-        observacoes || null, 'ADMIN', body.base_vencimento,
+        observacoes || null, usuarioAtual, body.base_vencimento,
       ]
     );
 
@@ -355,7 +357,7 @@ export async function POST(request) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [modelo, serie, numero, fornecedorId, item.numero_item, item.id_produto, item.quantidade,
          item.valor_unitario, item.valor_desconto, valorSQL(item.total_centavos),
-         item.custo_unitario, precoAnterior.get(item.id_produto), 'ADMIN']
+         item.custo_unitario, precoAnterior.get(item.id_produto), usuarioAtual]
       );
 
       // Entrada no estoque: soma o saldo, recalcula o custo médio e guarda o último preço
@@ -364,7 +366,7 @@ export async function POST(request) {
         quantidade: item.quantidade,
         custoUnitario: item.custo_unitario,
         precoUnitario: item.valor_unitario,
-        usuario: 'ADMIN',
+        usuario: usuarioAtual,
       });
     }
 
@@ -374,7 +376,7 @@ export async function POST(request) {
            id_forma_pagamento, valor, vencimento, status, usuario, dias_vencimento, percentual)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ABERTA', ?, ?, ?)`,
         [modelo, serie, numero, fornecedorId, p.numero_parcela, p.id_forma_pagamento, p.valor, p.vencimento,
-         'ADMIN', p.dias_vencimento, p.percentual]
+         usuarioAtual, p.dias_vencimento, p.percentual]
       );
     }
 
@@ -477,6 +479,7 @@ async function precoAposCancelamento(conn, chave, idProduto) {
 // Cancela a compra: estorna o estoque e cancela as contas a pagar.
 // A compra e os itens continuam gravados, apenas com status CANCELADA.
 export async function PATCH(request) {
+  const usuarioAtual = usuarioDaRequisicao(request);
   let conn;
   let transacao = false;
 
@@ -551,7 +554,7 @@ export async function PATCH(request) {
         quantidade: item.quantidade,
         custoUnitario: item.custo_unitario,
         chaveCompra: chave,
-        usuario: 'ADMIN',
+        usuario: usuarioAtual,
       });
 
       const preco = await precoAposCancelamento(conn, chave, item.id_produto);
@@ -566,12 +569,12 @@ export async function PATCH(request) {
     await conn.execute(
       `UPDATE contas_pagar SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP
        WHERE ${onde.sql} AND status = 'ABERTA'`,
-      ['ADMIN', ...onde.valores]
+      [usuarioAtual, ...onde.valores]
     );
     await conn.execute(
       `UPDATE compras SET status = 'CANCELADA', usuario = ?, data_alteracao = CURRENT_TIMESTAMP
        WHERE ${onde.sql}`,
-      ['ADMIN', ...onde.valores]
+      [usuarioAtual, ...onde.valores]
     );
 
     await conn.commit();

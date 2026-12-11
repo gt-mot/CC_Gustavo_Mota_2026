@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getConnection } from '@/lib/db';
 import { respostaErroBanco } from '@/lib/erros-banco';
+import { corpoComUsuario } from '@/lib/sessao';
 
 export async function GET() {
   let conn;
@@ -39,7 +40,7 @@ export async function POST(request) {
   let conn;
 
   try {
-    const body = await request.json();
+    const body = await corpoComUsuario(request);
 
     const { cidade, ddd, usuario } = body;
     // aceita tanto idestado quanto id_estado
